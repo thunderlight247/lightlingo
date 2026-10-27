@@ -77,3 +77,18 @@ Khaya/Ghana NLP API coverage; Masakhane/Lanfrica/ACL Anthology search for en-dag
 1. Khaya API (F9): test only after reading official terms, pricing and privacy; judge on our reviewed benchmark.
 2. F2 NLLB-LoRA adapter: baseline after licence and provenance check; en->dag only.
 3. Own fine-tune: only after a reviewed benchmark and clear data licences exist.
+
+## Third pass (access date 2026-10-27)
+
+### F9 update. Khaya portal (VERIFIED for the claim; terms UNVERIFIED)
+- Official developer portal is now https://developer.khaya.ai (translation.ghananlp.org is the older address used by SDK READMEs). The home page states Dagbani is supported and describes a Text Translation API covering English and "10+ Ghanaian languages"; the APIs page says a free API key is needed for the test console.
+- Pricing, rate limits, data-retention terms, commercial-use terms and the exact en->dag / dag->en directions are NOT retrievable: the API catalogue and products pages render dynamically and showed no content. Still UNVERIFIED. Contact route listed on the portal: subscriptions@khaya.ai.
+
+### F2 update. NLLB-LoRA adapter licence (VERIFIED on the card)
+- https://huggingface.co/abdulhafis/en-dag-translator-nllb declares licence MIT for the adapter. This does not establish rights to the ~78k-pair training corpus (see F3), and the licence of the base model facebook/nllb-200-distilled-600M has NOT been checked here (to be verified before any commercial use).
+- The card's usage code adds a "dag_Latn" token to the tokenizer, consistent with F1 (no native Dagbani in NLLB).
+- Card defect: the usage snippet loads adapter "abdulhafis/en-dag-translator", which is the separate from-scratch repo (F2 note), not this "-nllb" repo. Use the "-nllb" repo name if testing.
+- Downloads last month: 13 (low adoption signal; says nothing about quality).
+
+### Milestone 2 closing note
+Open questions carried forward (not blockers for Milestone 3): Khaya terms/pricing/directions, base NLLB licence, adapter corpus provenance, Masakhane/Lanfrica/ACL Anthology check, Dagbani orthography conventions, native-speaker reviewers.
