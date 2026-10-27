@@ -1,25 +1,22 @@
 {
   "languages": [
+    {"id": "en", "display_name": "English", "iso_639_3": "eng", "codes_verified": false, "status": "planned"},
     {
-      "id": "en",
-      "display_name": "English",
-      "iso_639_3": "eng",
-      "codes_verified": false,
-      "status": "planned"
+      "id": "tw", "display_name": "Twi", "alternate_names": ["Akan (macrolanguage; varieties differ)"],
+      "iso_639_3": "twi", "codes_verified": false, "status": "planned",
+      "orthography_notes": "Variety (Asante, Akuapem, Fante) not yet decided; Fante is listed separately by some providers.",
+      "known_limitations": ["No provider evaluated for Twi in this project yet."]
     },
     {
-      "id": "dag",
-      "display_name": "Dagbanli",
-      "alternate_names": ["Dagbani"],
-      "iso_639_3": "dag",
-      "codes_verified": false,
-      "status": "planned",
-      "orthography_notes": "Unverified: spelling variants and orthography not yet researched.",
+      "id": "dag", "display_name": "Dagbanli", "alternate_names": ["Dagbani"],
+      "iso_639_3": "dag", "codes_verified": false, "status": "planned",
+      "orthography_notes": "Unverified: spelling variants, dialects and orthography not yet researched.",
       "known_limitations": ["No translation provider evaluated yet."]
     }
   ],
   "pairs": [
-    {"source": "en", "target": "dag", "status": "unevaluated"},
-    {"source": "dag", "target": "en", "status": "unevaluated"}
+    {"source": "en", "target": "dag"}, {"source": "dag", "target": "en"},
+    {"source": "en", "target": "tw"}, {"source": "tw", "target": "en"},
+    {"source": "tw", "target": "dag"}, {"source": "dag", "target": "tw"}
   ]
 }

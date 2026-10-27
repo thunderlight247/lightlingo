@@ -34,3 +34,10 @@ def test_identical_source_target_rejected():
             languages=[{"id": "en", "display_name": "English"}],
             pairs=[{"source": "en", "target": "en"}],
         )
+
+
+def test_twi_registered_with_all_pairs():
+    reg = load_registry()
+    assert reg.get("tw") is not None
+    for a, b in [("tw", "dag"), ("dag", "tw"), ("en", "tw"), ("tw", "en")]:
+        assert reg.has_pair(a, b)
