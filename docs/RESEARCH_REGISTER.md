@@ -92,3 +92,13 @@ Khaya/Ghana NLP API coverage; Masakhane/Lanfrica/ACL Anthology search for en-dag
 
 ### Milestone 2 closing note
 Open questions carried forward (not blockers for Milestone 3): Khaya terms/pricing/directions, base NLLB licence, adapter corpus provenance, Masakhane/Lanfrica/ACL Anthology check, Dagbani orthography conventions, native-speaker reviewers.
+
+### F13. Sunbird Whisper large-v3 for 51 African languages (VERIFIED on the model card, access date 2026-10-27)
+- https://huggingface.co/Sunbird/asr-whisper-51-african-languages : ASR; Dagbani (dag) and Dagaare (dga) listed separately.
+- Reported on the card: Dagbani WER 0.321, CER 0.109 on 100 dev-split clips from source datasets (Common Voice, Google Waxal);
+  likely read speech; small sample; not our data. This CONTRADICTS the earlier third-party claim of ~87% WER (older/other source);
+  the card's own figures are preferred but still only indicative.
+- Licence on card: apache-2.0. Gated (login + contact-sharing agreement). Preview release: weights may change; card advises
+  against production use. ~2B parameters (F32): will not fit the laptop; needs a cloud notebook (quotas unverified).
+- Open: licence of Waxal Dagbani data (a third-party card claimed CC-BY-NC, unverified); real-world accuracy on Tamale-area
+  spontaneous speech; whether the model is stable between releases.

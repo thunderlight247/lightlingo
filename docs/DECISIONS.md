@@ -35,3 +35,8 @@ Context: owner asked why not Dagbanli first. Dagbanli is the charter's starting 
 Decision: stages 1-3 of decision 006 run for English<->Dagbanli first. Twi is registered but only enters work as (a) a
 control for judging whether component weakness is Dagbanli-specific, and (b) the second language for the Twi<->Dagbanli demo.
 Consequences: elicitation sheet unchanged (Dagbanli column may be filled alone); Dagbanli speakers are prioritised.
+
+## 008 - Component audit starts with speech recognition (2026-10-27)
+Context: owner did not choose; reversible default. Round-1 recordings double as ASR test audio; recognition is the first link.
+Decision: audit ASR first (Sunbird Whisper via cloud notebook; Khaya ASR within quota), scored by WER/CER against
+reviewer transcripts (src/lightlingo/metrics.py). TTS audited after, by native-speaker listening ratings.
