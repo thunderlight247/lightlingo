@@ -1,0 +1,1 @@
+id,source_lang,target_lang,source_text,candidate_translation,reviewer_ref,meaning_preserved(y/n),fluency(1-5),grammar_ok(y/n),orthography_ok(y/n),dialect_noted,register_ok(y/n),names_dates_numbers_negation_ok(y/n),additions_or_omissions,corrected_translation,decision(approve/reject/needs_clarification),notes,consent_recorded(y/n)
