@@ -29,3 +29,9 @@ Stages and acceptance criteria:
 4. Consented feedback loop and periodic retraining on approved data, gated by the protected benchmark (Milestone 8).
 5. Small test-mode pilot. Further languages only after a meaningful evaluation exists for each.
 Notes: Twi<->Dagbanli goes via English until direct reviewed data exists. All current models are non-commercial (F12).
+
+## 007 - Dagbanli first; Twi as control and later cross-language demo (2026-10-27)
+Context: owner asked why not Dagbanli first. Dagbanli is the charter's starting language and the least-resourced link.
+Decision: stages 1-3 of decision 006 run for English<->Dagbanli first. Twi is registered but only enters work as (a) a
+control for judging whether component weakness is Dagbanli-specific, and (b) the second language for the Twi<->Dagbanli demo.
+Consequences: elicitation sheet unchanged (Dagbanli column may be filled alone); Dagbanli speakers are prioritised.
