@@ -105,3 +105,15 @@ def test_identical_languages_rejected():
 def test_unknown_language_rejected():
     r = client().post("/v1/translate", json={**BODY, "source_lang": "xx"})
     assert r.status_code == 400 and r.json()["error"]["code"] == "unknown_language"
+
+
+def test_unsupported_pair_rejected():
+    from lightlingo.languages import LanguageRegistry
+
+    reg = LanguageRegistry(
+        languages=[{"id": "en", "display_name": "English"}, {"id": "dag", "display_name": "Dagbanli"}],
+        pairs=[{"source": "en", "target": "dag"}],
+    )
+    c = TestClient(create_app(registry=reg, provider=TagProvider()))
+    r = c.post("/v1/translate", json={"source_lang": "dag", "target_lang": "en", "text": "x"})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "unsupported_pair"
