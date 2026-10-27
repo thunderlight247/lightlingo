@@ -2,7 +2,7 @@
 
 A multilingual translation platform. The first target is English <-> Dagbanli (Dagbani).
 
-## Current status: Milestone 4 (API foundation)
+## Current status: Milestones 1-4 complete; speech-translation research in progress
 
 Exists today:
 - Language registry (config/languages.json) with validation.
@@ -37,3 +37,12 @@ Errors use {"error": {"code", "message"}}; submitted text is never echoed back.
 - Language codes are marked codes_verified: false until research confirms them.
 - Max input 1000 characters (default). No rate limiting or request-log policy yet.
 - Tests use a test-double provider that only tags its input; it is not a translation.
+
+## Data and evaluation tools (no real data yet)
+
+- `scripts/validate_benchmark.py`: structural validation of benchmark JSONL (candidate vs approved records).
+- `scripts/import_elicitation.py`: converts a completed elicitation sheet into candidate records (consent-checked).
+- `scripts/score_asr.py`: word/character error rates of ASR output against reviewed transcripts.
+- Plans and decisions: `docs/DECISIONS.md`; research: `docs/RESEARCH_REGISTER.md`; field plan: `docs/FIELD_PROTOCOL.md`.
+
+Scope: voice-first translation (ASR -> MT -> TTS), English<->Dagbanli first, Twi later. No component is connected yet.
