@@ -6,3 +6,9 @@ __pycache__/
 *.egg-info/
 data/raw/
 models/
+data/private/
+*.wav
+*.m4a
+*.mp3
+*.ogg
+*.opus

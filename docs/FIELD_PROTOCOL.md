@@ -25,3 +25,8 @@ Test the collection process and measure variation. Round 1 is NOT a training set
 
 ## Round 1 outputs
 Candidate records for the validator, a private speaker registry, private audio, and a short note of what went wrong.
+
+## Coverage note
+Round 1 speakers are in the Tamale area and describe their dialect as mostly the same. Results describe Tamale-area
+Dagbanli as the speakers named it; do not claim they represent Dagbanli in other areas until tested there.
+Keep completed sheets, the speaker registry and audio in data/private/ (git-ignored).
