@@ -57,3 +57,23 @@ A 600M-parameter model is roughly 2.4 GB of weights in fp32 (600M x 4 bytes), wh
 
 ## Evidence still needed
 Khaya/Ghana NLP API coverage; Masakhane/Lanfrica/ACL Anthology search for en-dag MT work; licences for F2/F4 data; Dagbani orthography and dialect conventions; native-speaker reviewers.
+
+## Second pass (access date 2026-10-27)
+
+### F9. Khaya / GhanaNLP hosted translation API lists Dagbani (REPORTED)
+- Sources: https://pypi.org/project/khaya/ (SDK README), https://github.com/Khaya-AI/khaya-claude-skills (README names Dagbani among translation languages), https://pypi.org/project/fasiri/ (a third-party wrapper that routes Dagbani to Khaya). Key signup: https://translation.ghananlp.org.
+- The SDK README lists `dag` (Dagbani) among translation languages, with pair format "<source>-<target>" (e.g. "en-tw"). I have NOT read the official API docs, so whether both en->dag and dag->en are offered is UNVERIFIED, and so are pricing, rate limits, data-retention terms, and commercial-use terms.
+- Translation quality is UNTESTED. Sending user text to a third party raises privacy questions for DATA_GOVERNANCE.
+- Suitability: strongest prototype candidate because it is hosted (no 3.6 GiB RAM problem); needs terms review before any real use.
+
+### F10. GhanaNLP human-translated parallel corpora do NOT include Dagbani (REPORTED, secondary summary)
+- Source: arXiv 2603.13793 (summarised at https://api.emergentmind.com/papers/2603.13793; original paper not read). Reports 41,513 human-translated pairs for Twi, Fante, Ewe, Ga and Kusaal.
+- Consequence: the best-documented human-translated Ghanaian corpora found so far are for other languages. Useful as future-language candidates (Milestone 9), not for English-Dagbani.
+
+### F11. Literature search
+- This pass found no peer-reviewed English-Dagbani MT paper. Found only general low-resource MT papers and "NLP for Ghanaian languages" (arXiv 2103.15475). Absence of results in one search is not evidence that none exist; Masakhane, Lanfrica and ACL Anthology still need targeted checks.
+
+### Updated provisional shortlist (still NOT a selection)
+1. Khaya API (F9): test only after reading official terms, pricing and privacy; judge on our reviewed benchmark.
+2. F2 NLLB-LoRA adapter: baseline after licence and provenance check; en->dag only.
+3. Own fine-tune: only after a reviewed benchmark and clear data licences exist.
