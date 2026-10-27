@@ -39,3 +39,19 @@ def cer(reference: str, hypothesis: str) -> float:
     if not ref:
         raise ValueError("reference is empty after normalisation")
     return _edit_distance(ref, list(normalize_text(hypothesis))) / len(ref)
+
+
+def wer_counts(reference: str, hypothesis: str) -> tuple[int, int]:
+    """Return (word edit errors, reference word count)."""
+    ref = normalize_text(reference).split()
+    if not ref:
+        raise ValueError("reference is empty after normalisation")
+    return _edit_distance(ref, normalize_text(hypothesis).split()), len(ref)
+
+
+def cer_counts(reference: str, hypothesis: str) -> tuple[int, int]:
+    """Return (character edit errors, reference character count)."""
+    ref = list(normalize_text(reference))
+    if not ref:
+        raise ValueError("reference is empty after normalisation")
+    return _edit_distance(ref, list(normalize_text(hypothesis))), len(ref)

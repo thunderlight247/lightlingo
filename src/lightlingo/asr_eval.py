@@ -1,0 +1,47 @@
+"""Score ASR output against reviewed reference transcripts.
+
+Inputs are TSV files, one 'file_id<TAB>text' per line, no header.
+Corpus WER/CER are micro-averages (total errors / total reference units).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from lightlingo.metrics import cer_counts, wer_counts
+
+
+def load_tsv(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            parts = line.rstrip("\n").split("\t", 1)
+            if len(parts) != 2:
+                raise ValueError(f"{path.name}:{n}: expected 'id<TAB>text'")
+            key = parts[0].strip()
+            if key in out:
+                raise ValueError(f"{path.name}:{n}: duplicate id '{key}'")
+            out[key] = parts[1]
+    return out
+
+
+def score(refs: dict[str, str], hyps: dict[str, str]) -> dict:
+    w_err = w_len = c_err = c_len = 0
+    per_file: dict[str, tuple[float, float]] = {}
+    for key in sorted(set(refs) & set(hyps)):
+        try:
+            we, wl = wer_counts(refs[key], hyps[key])
+            ce, cl = cer_counts(refs[key], hyps[key])
+        except ValueError as e:
+            raise ValueError(f"{key}: {e}") from e
+        per_file[key] = (we / wl, ce / cl)
+        w_err, w_len, c_err, c_len = w_err + we, w_len + wl, c_err + ce, c_len + cl
+    return {
+        "files_scored": len(per_file),
+        "missing_hypotheses": sorted(set(refs) - set(hyps)),
+        "unmatched_hypotheses": sorted(set(hyps) - set(refs)),
+        "wer": w_err / w_len if w_len else None,
+        "cer": c_err / c_len if c_len else None,
+        "per_file": per_file,
+    }
