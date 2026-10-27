@@ -1,0 +1,25 @@
+{
+  "languages": [
+    {
+      "id": "en",
+      "display_name": "English",
+      "iso_639_3": "eng",
+      "codes_verified": false,
+      "status": "planned"
+    },
+    {
+      "id": "dag",
+      "display_name": "Dagbanli",
+      "alternate_names": ["Dagbani"],
+      "iso_639_3": "dag",
+      "codes_verified": false,
+      "status": "planned",
+      "orthography_notes": "Unverified: spelling variants and orthography not yet researched.",
+      "known_limitations": ["No translation provider evaluated yet."]
+    }
+  ],
+  "pairs": [
+    {"source": "en", "target": "dag", "status": "unevaluated"},
+    {"source": "dag", "target": "en", "status": "unevaluated"}
+  ]
+}
