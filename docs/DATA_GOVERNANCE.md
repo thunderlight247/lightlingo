@@ -36,3 +36,7 @@ maintainers.
 
 ## Open items
 Reviewer recruitment, consent wording (needs legal/community input), retention periods, hosting of private data.
+
+## Storage decision, trial speaker S01 (2026-10-29)
+Working copy and a local archive are kept on the project owner's laptop under data/private/ (git-ignored); the original clips
+remain on the recording phone. No off-device backup yet. Review before round 1 expands. Online storage needs adviser approval.
