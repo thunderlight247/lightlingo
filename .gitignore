@@ -12,3 +12,9 @@ data/private/
 *.mp3
 *.ogg
 *.opus
+*.aac
+*.amr
+*.3gp
+*.flac
+*.mp4
+*.webm
