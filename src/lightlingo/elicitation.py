@@ -57,3 +57,21 @@ def rows_to_records(rows) -> tuple[list[dict], dict[str, int]]:
 def read_sheet(path: Path) -> list[dict]:
     with open(path, encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+def rows_to_reference_lines(rows) -> list[str]:
+    """Draft ASR references, one 'clip_id<TAB>text' per consented row with text.
+
+    These are DRAFTS from the elicitation sheet, not verified transcripts.
+    """
+    lines: list[str] = []
+    for row in rows:
+        text = " ".join(_clean(row.get("dagbanli_translation")).split())
+        phrase_id = _clean(row.get("phrase_id"))
+        speaker = _clean(row.get("speaker_ref"))
+        if not (text and phrase_id and speaker):
+            continue
+        if _clean(row.get(CONSENT_COL)).lower() != "y":
+            continue
+        lines.append(f"{speaker}_{phrase_id}\t{text}")
+    return lines

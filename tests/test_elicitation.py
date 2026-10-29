@@ -41,3 +41,17 @@ def test_output_validates_as_unverified_candidates(tmp_path):
     assert errors == [] and len(valid) == 2
     assert all(r.review_status.value == "candidate" and r.reference_translation is None for r in valid)
     assert "ŋɔɛ" in valid[1].candidate_translation
+
+
+def test_reference_lines_only_for_consented_rows_with_text():
+    from lightlingo.elicitation import rows_to_reference_lines
+
+    rows = [row(), row(phrase_id="P002", **{"consent_recorded(y/n)": ""}), row(phrase_id="P003", dagbanli_translation="")]
+    assert rows_to_reference_lines(rows) == ["S01_P001\t[dag test]"]
+
+
+def test_reference_lines_collapse_inner_whitespace_and_tabs():
+    from lightlingo.elicitation import rows_to_reference_lines
+
+    lines = rows_to_reference_lines([row(dagbanli_translation="[a \t  b]")])
+    assert lines == ["S01_P001\t[a b]"]
