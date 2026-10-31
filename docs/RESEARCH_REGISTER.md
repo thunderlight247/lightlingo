@@ -102,3 +102,8 @@ Open questions carried forward (not blockers for Milestone 3): Khaya terms/prici
   against production use. ~2B parameters (F32): will not fit the laptop; needs a cloud notebook (quotas unverified).
 - Open: licence of Waxal Dagbani data (a third-party card claimed CC-BY-NC, unverified); real-world accuracy on Tamale-area
   spontaneous speech; whether the model is stable between releases.
+
+### F13 run log: trial speaker S01 (2026-10-31)
+- Sunbird Whisper, revision 4583c9dd251c422a4325fb0a0a509a3828097be2, transformers 5.16.1, torch 2.11.0+cu128, torch.float32, greedy decoding, Kaggle GPU. 43 clips transcribed, 0 skipped.
+- Language-token check: forcing the English or Dagaare token instead of Dagbani changed the output on 8/8 test clips, so the Dagbani token is applied (model config forces no language of its own). This does not show the output is correct.
+- One speaker is a pipeline test, not an accuracy estimate. Scoring against reviewed transcripts still pending.
