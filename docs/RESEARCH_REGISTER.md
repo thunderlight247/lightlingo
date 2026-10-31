@@ -107,3 +107,7 @@ Open questions carried forward (not blockers for Milestone 3): Khaya terms/prici
 - Sunbird Whisper, revision 4583c9dd251c422a4325fb0a0a509a3828097be2, transformers 5.16.1, torch 2.11.0+cu128, torch.float32, greedy decoding, Kaggle GPU. 43 clips transcribed, 0 skipped.
 - Language-token check: forcing the English or Dagaare token instead of Dagbani changed the output on 8/8 test clips, so the Dagbani token is applied (model config forces no language of its own). This does not show the output is correct.
 - One speaker is a pipeline test, not an accuracy estimate. Scoring against reviewed transcripts still pending.
+- Rough comparison for S01 against UNREVIEWED draft references (written during the session, not verified transcripts): 36 clips scored,
+  corpus WER 0.891, CER 0.610; 7 clips with _a/_b variants unmatched. NOT an accuracy estimate (reference noise, short phrases, spelling
+  variation, one speaker). Far above the model card's reported 0.321 on read speech from its source datasets; cause unknown until
+  reviewed transcripts exist.
