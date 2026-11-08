@@ -1,12 +1,23 @@
 """LightLingo API. Never fabricates translations: no provider means status 'unavailable'."""
 from __future__ import annotations
 
-from fastapi import FastAPI, Request
+import base64
+import os
+
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from lightlingo.capabilities import CapabilityRegistry, Stage, load_capabilities
 from lightlingo.languages import LanguageRegistry, load_registry
-from lightlingo.providers.base import ProviderError, ProviderUnavailable, TranslationProvider
+from lightlingo.providers.base import (
+    ASRProvider,
+    ProviderError,
+    ProviderUnavailable,
+    TranslationProvider,
+    TTSProvider,
+)
+from lightlingo.quota import QuotaExceeded, QuotaGuard
 from lightlingo.schemas import HealthResponse, TranslateRequest, TranslateResponse, TranslateStatus
 
 
@@ -17,10 +28,20 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 def create_app(
     registry: LanguageRegistry | None = None,
     provider: TranslationProvider | None = None,
+    asr: ASRProvider | None = None,
+    tts: TTSProvider | None = None,
+    capabilities: CapabilityRegistry | None = None,
+    quota: QuotaGuard | None = None,
 ) -> FastAPI:
     app = FastAPI(title="LightLingo", version="0.0.1")
     app.state.registry = registry or load_registry()
     app.state.provider = provider
+    app.state.asr = asr
+    app.state.tts = tts
+    app.state.capabilities = capabilities if capabilities is not None else load_capabilities()
+    app.state.capabilities.validate_against(app.state.registry)
+    # Set LIGHTLINGO_QUOTA_FILE to persist counters across restarts; unset means in-memory only.
+    app.state.quota = quota or QuotaGuard(path=os.environ.get("LIGHTLINGO_QUOTA_FILE") or None)
 
     @app.exception_handler(RequestValidationError)
     async def _on_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -75,6 +96,70 @@ def create_app(
             provider=provider.name,
             model_version=provider.version,
         )
+
+    @app.post("/v1/speech-translate")
+    async def speech_translate(
+        request: Request,
+        source_lang: str = Form(min_length=1, max_length=16),
+        target_lang: str = Form(min_length=1, max_length=16),
+        audio: UploadFile = File(...),
+    ):
+        reg: LanguageRegistry = app.state.registry
+        for lang in (source_lang, target_lang):
+            if reg.get(lang) is None:
+                return _error(400, "unknown_language", f"Unknown language id: {lang}")
+        if source_lang == target_lang:
+            return _error(400, "identical_languages", "source_lang and target_lang must differ")
+        if not reg.has_pair(source_lang, target_lang):
+            return _error(400, "unsupported_pair", "This language pair is not configured")
+
+        caps: CapabilityRegistry = app.state.capabilities
+        stages: dict[str, dict] = {}
+        audio_bytes = await audio.read()
+
+        def run(stage: str, language: str, call):
+            cap = caps.get(language, Stage(stage))
+            if cap is None:
+                return {"status": "unavailable", "message": f"No {stage} provider for {language}."}
+            try:
+                app.state.quota.consume(cap.provider)
+            except QuotaExceeded:
+                return {"status": "unavailable", "provider": cap.provider, "message": "Provider quota reached."}
+            try:
+                out = call()
+            except ProviderUnavailable:
+                return {"status": "unavailable", "provider": cap.provider, "message": "Provider is unavailable."}
+            except ProviderError:
+                return {"status": "error", "provider": cap.provider, "message": "Provider failed."}
+            if not out:
+                return {"status": "error", "provider": cap.provider, "message": "Provider returned no output."}
+            return {"status": "ok", "provider": cap.provider, "model_version": cap.model_version, "output": out}
+
+        asr_stage = run("asr", source_lang, lambda: app.state.asr.transcribe(audio_bytes, source_lang)) if app.state.asr else {"status": "unavailable", "message": "No ASR provider configured."}
+        stages["asr"] = {k: v for k, v in asr_stage.items() if k != "output"}
+        transcript = asr_stage.get("output")
+
+        mt_stage: dict = {"status": "skipped", "message": "No transcript to translate."}
+        translation = None
+        if transcript:
+            mt_stage = run("mt", source_lang, lambda: app.state.provider.translate(transcript, source_lang, target_lang)) if app.state.provider else {"status": "unavailable", "message": "No translation provider configured."}
+            translation = mt_stage.get("output")
+        stages["mt"] = {k: v for k, v in mt_stage.items() if k != "output"}
+
+        tts_stage: dict = {"status": "skipped", "message": "No translation to speak."}
+        if translation:
+            tts_stage = run("tts", target_lang, lambda: app.state.tts.synthesize(translation, target_lang)) if app.state.tts else {"status": "unavailable", "message": "No TTS provider configured."}
+        stages["tts"] = {k: v for k, v in tts_stage.items() if k != "output"}
+        speech = tts_stage.get("output")
+
+        return {
+            "source_lang": source_lang,
+            "target_lang": target_lang,
+            "transcript": transcript,
+            "translation": translation,
+            "speech_base64": base64.b64encode(speech).decode("ascii") if speech else None,
+            "stages": stages,
+        }
 
     return app
 

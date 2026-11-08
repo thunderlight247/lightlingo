@@ -40,3 +40,23 @@ Consequences: elicitation sheet unchanged (Dagbanli column may be filled alone);
 Context: owner did not choose; reversible default. Round-1 recordings double as ASR test audio; recognition is the first link.
 Decision: audit ASR first (Sunbird Whisper via cloud notebook; Khaya ASR within quota), scored by WER/CER against
 reviewer transcripts (src/lightlingo/metrics.py). TTS audited after, by native-speaker listening ratings.
+
+## 009 - App-first TEST BUILD scope (PROPOSED, not yet accepted by owner) (2026-11-03)
+Context: owner requires the first version to be an app that real people can test, with real progress and several languages.
+REMEMBER.md parts 9-12 describe the proposal; no provider with commercially usable licence exists yet (see F12, Khaya EULA).
+Decision (proposed):
+- The first app is a clearly labelled TEST BUILD, not a finished product. It makes no accuracy claims.
+- Each stage (ASR, MT, TTS) reports its own status: ok, unavailable, error, or skipped. Nothing is faked; a missing provider is
+  reported as unavailable.
+- Each language and direction shows an honest status badge taken from evidence (not_supported, partial, experimental,
+  baseline_measured, pilot_ready), per REMEMBER.md 12.2.
+- Feedback from testers is stored as candidate data only. It is never used for training until a reviewer approves it and consent
+  covers training.
+- Core screen is voice-first (large microphone control) with icons and spoken prompts, so people who cannot read can use it.
+- Target platform: installable web app (PWA), mobile-first for Android Chrome, on the existing FastAPI backend. Not finalised.
+- Non-goals for v1: accounts and payments, app-store release, on-device models, end-to-end speech-to-speech, languages without an
+  evaluation plan, any commercial launch.
+Alternatives: native Android app first (slower to test, app-store review); text-only web app (excludes non-readers).
+Consequences: A1 (provider interfaces, capability registry, quota guard, /v1/speech-translate) is the backend for this build.
+A2 (real providers) and hosting stay blocked until the owner accepts this decision and answers REMEMBER.md part 18.
+Acceptance: owner review of REMEMBER.md parts 9-18. Change Status to ACCEPTED when that review is done.

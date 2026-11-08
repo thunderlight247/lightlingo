@@ -100,8 +100,9 @@ Findings (all in docs/RESEARCH_REGISTER.md, F1 to F13):
 - src/lightlingo/metrics.py (WER/CER; NFC, casefold, punctuation removed, apostrophes kept; spelling variants NOT unified, deliberately).
 - src/lightlingo/asr_eval.py + scripts/score_asr.py (micro-averaged corpus WER/CER, reports missing/unmatched clips),
   scripts/asr_diagnostics.py (statistics only, never prints transcript text).
-- Reviewer tooling (src/lightlingo/review_sheet.py, scripts/make_review_sheet.py, scripts/finish_review.py, tests/test_review_sheet.py):
-  provided in chat; owner's last run showed finish_review.py missing, so these files may NOT yet be in the repo. CHECK with ls.
+- Reviewer tooling (review_sheet.py, make_review_sheet.py, finish_review.py, test_review_sheet.py) is NOT in the repo or in git history
+  (checked 2026-11-08). References removed from this record until the owner supplies the files. Only the template
+  data/schemas/review_sheet_template.csv exists.
 
 ### First real ASR run on S01 (Kaggle notebook, Sunbird model)
 - Setup lessons: Kaggle needs phone verification before Internet and GPU can be enabled; dataset must be attached via Add Input ->
@@ -119,7 +120,7 @@ Findings (all in docs/RESEARCH_REGISTER.md, F1 to F13):
 
 ## 3. Current state and blockers (as of 2026-11-03)
 
-- Last test count seen by the owner: 52 passed (commit f729b68 was the last confirmed). 57 expected once reviewer tooling is installed.
+- Last test count seen by the owner: 52 passed (commit f729b68 was the last confirmed). The working tree had 72 passing tests on 2026-11-08 (A1 backend, fake providers only).
 - Done: foundation, research (first passes), benchmark schema, API skeleton, collection tooling, one-speaker audio pipeline.
 - NOT done: any reviewed transcript; any verified accuracy number; any translation component connected; any TTS test; consent wording;
   volunteer briefing review by the community adviser; off-device backup; commercial-licence route.
@@ -138,8 +139,6 @@ Findings (all in docs/RESEARCH_REGISTER.md, F1 to F13):
     python scripts/validate_benchmark.py        # validate benchmark JSONL
     python scripts/import_elicitation.py data/private/elicitation_S01.csv
     python scripts/export_reference_tsv.py data/private/elicitation_S01.csv
-    python scripts/make_review_sheet.py data/private/references_draft.tsv data/private/audio/S01   # if installed
-    python scripts/finish_review.py data/private/review_sheet_S01.csv                              # if installed
     python scripts/score_asr.py REFERENCES.tsv HYPOTHESES.tsv
     python scripts/asr_diagnostics.py REFERENCES.tsv HYPOTHESES.tsv
 
@@ -218,11 +217,10 @@ and claims limited to what evaluation supports. For medical/legal/emergency use,
     README.md, pyproject.toml, .gitignore
     config/languages.json
     docs/  PROJECT_CHARTER, DECISIONS, RESEARCH_REGISTER, DATA_GOVERNANCE, EVALUATION_PLAN, FIELD_PROTOCOL
-    src/lightlingo/  languages, schemas, main, benchmark, elicitation, metrics, asr_eval, review_sheet (check), providers/base
-    scripts/  validate_benchmark, import_elicitation, export_reference_tsv, score_asr, asr_diagnostics, make_review_sheet*, finish_review*
-    tests/  test_languages, test_api, test_benchmark, test_elicitation, test_metrics, test_asr_eval, test_review_sheet*
+    src/lightlingo/  languages, schemas, main, benchmark, elicitation, metrics, asr_eval, capabilities, quota, providers/base
+    scripts/  validate_benchmark, import_elicitation, export_reference_tsv, score_asr, asr_diagnostics
+    tests/  test_languages, test_api, test_benchmark, test_elicitation, test_metrics, test_asr_eval, test_capabilities, test_speech
     data/  benchmark/ elicitation/ manifests/ schemas/ private/ (git-ignored: sheets, audio, drafts, hypotheses, run info, archive)
-    (* = confirm present with ls)
 
 
 =====================================================================
