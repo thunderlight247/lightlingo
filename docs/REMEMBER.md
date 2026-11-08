@@ -382,7 +382,7 @@ A2 Real providers: Khaya adapter (needs the v2 request/response format and terms
    decision and cost). Done when real calls run within quotas, with latency and cost logged.
 A3 PWA shell: record, upload, show transcript and translation, play audio when available, feedback button, installable, private preview.
    Done when it works on a low-end Android phone over mobile data (test on at least 3 devices) and fails gracefully offline.
-A4 Consent, feedback storage, reviewer queue, dataset versioning. Done when tests prove unreviewed feedback never reaches a training set.
+A4 Consent, feedback storage, reviewer queue, dataset versioning. Done when tests prove unreviewed feedback never reaches a training set. [DONE in code: review.py (approval rule, immutable versions, export only approved records with training consent); 10 tests in tests/test_review.py. No reviewer/admin HTTP endpoints yet.]
 A5 Private alpha with 5 to 10 testers. Done when a written report exists: what worked, what failed, errors by component, latency, cost.
 A6 Iterate: first improvement cycle on approved data, gated by the protected benchmark; third language only with evidence.
 A7 Hardening: security review, rate limiting, privacy policy and retention, monitoring, cost review, rollback, failure testing, and a decision
