@@ -380,7 +380,7 @@ A1 Backend orchestration: ASR/TTS provider interfaces, capability registry, quot
    tests with fake providers. Done when tests pass offline and "unavailable" is returned honestly when a stage has no provider.
 A2 Real providers: Khaya adapter (needs the v2 request/response format and terms), Sunbird ASR behind a hosted endpoint (needs hosting
    decision and cost). Done when real calls run within quotas, with latency and cost logged.
-A3 PWA shell: record, upload, show transcript and translation, play audio when available, feedback button, installable, private preview.
+A3 PWA shell: record, upload, show transcript and translation, play audio when available, feedback button, installable, private preview. [PARTLY DONE: web/ shell served at /app (hold-to-talk, language pickers, per-stage status, yes/no feedback with all consent off, manifest, service worker caching the shell only). Tests: tests/test_web_shell.py. NOT YET DONE: the device test on 3 Android phones over mobile data, offline check, and a private preview link. Recording in a real mobile browser is untested.]
    Done when it works on a low-end Android phone over mobile data (test on at least 3 devices) and fails gracefully offline.
 A4 Consent, feedback storage, reviewer queue, dataset versioning. Done when tests prove unreviewed feedback never reaches a training set. [DONE in code: review.py (approval rule, immutable versions, export only approved records with training consent); 10 tests in tests/test_review.py. No reviewer/admin HTTP endpoints yet.]
 A5 Private alpha with 5 to 10 testers. Done when a written report exists: what worked, what failed, errors by component, latency, cost.

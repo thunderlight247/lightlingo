@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b5e20">
+  <title>LightLingo (test build)</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="data:,">
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; max-width: 480px; margin-inline: auto; color: #111; }
+    h1 { font-size: 1.3rem; margin: 0 0 4px; }
+    .banner { background: #fff3cd; border: 1px solid #e0c200; padding: 8px; border-radius: 6px; font-size: 0.9rem; }
+    .safety { font-size: 0.85rem; color: #444; margin: 8px 0 16px; }
+    label { display: block; margin: 8px 0 4px; font-weight: 600; }
+    select { width: 100%; font-size: 1rem; padding: 8px; }
+    #mic { display: block; width: 180px; height: 180px; margin: 20px auto; border-radius: 50%; border: none;
+           background: #1b5e20; color: #fff; font-size: 3rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #mic.recording { background: #b71c1c; }
+    #mic:disabled { background: #888; }
+    .stage { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee; font-size: 0.95rem; }
+    .out { min-height: 1.5em; font-size: 1.1rem; margin: 8px 0; }
+    .muted { color: #555; font-size: 0.9rem; }
+    #feedback button { font-size: 1rem; padding: 10px 16px; margin-right: 8px; }
+    #status { min-height: 1.2em; color: #b71c1c; }
+  </style>
+</head>
+<body>
+  <h1>LightLingo</h1>
+  <div class="banner"><strong>Test build.</strong> Results are not checked for accuracy. Not for medical, legal, financial or emergency use; ask a qualified human.</div>
+
+  <label for="src">From</label>
+  <select id="src"></select>
+  <label for="tgt">To</label>
+  <select id="tgt"></select>
+
+  <button id="mic" aria-label="Hold to talk" disabled>🎤</button>
+  <p class="muted" id="hint">Hold the microphone to talk, then let go.</p>
+  <p id="status" role="alert"></p>
+
+  <div class="out" id="transcript"></div>
+  <div class="out" id="translation"></div>
+  <audio id="player" controls hidden></audio>
+
+  <div id="stages"></div>
+
+  <div id="feedback" hidden>
+    <p>Was this right?</p>
+    <button id="yes">Yes</button><button id="no">No</button>
+    <p class="muted" id="thanks"></p>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

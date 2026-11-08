@@ -4,10 +4,12 @@ from __future__ import annotations
 import base64
 import os
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from lightlingo.capabilities import CapabilityRegistry, Stage, capability_matrix, load_capabilities
 from lightlingo.feedback import FeedbackIn, FeedbackStore, PostgresFeedbackStore
@@ -235,6 +237,11 @@ def create_app(
             "speech_base64": base64.b64encode(speech).decode("ascii") if speech else None,
             "stages": stages,
         }
+
+    # Test-build PWA shell (REMEMBER.md A3). Static files only; the page calls the API above.
+    web_dir = Path(__file__).resolve().parents[2] / "web"
+    if web_dir.is_dir():
+        app.mount("/app", StaticFiles(directory=web_dir, html=True), name="app")
 
     return app
 

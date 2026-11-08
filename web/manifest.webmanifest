@@ -1,0 +1,10 @@
+{
+  "name": "LightLingo (test build)",
+  "short_name": "LightLingo",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1b5e20",
+  "orientation": "portrait"
+}
