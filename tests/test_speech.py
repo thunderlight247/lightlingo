@@ -172,6 +172,35 @@ def test_circuit_opens_after_repeated_failures_and_stops_calling_provider():
     assert len(calls) == 5  # open circuit: provider not called again
 
 
+FEEDBACK_BODY = {
+    "source_lang": "en",
+    "target_lang": "dag",
+    "feedback_type": "wrong_translation",
+    "original_text": "hello",
+    "correction": "fix",
+    "consent": {"keep_audio": False, "use_for_review": True, "use_for_training": False},
+}
+
+
+def test_feedback_stored_as_candidate_with_consent_snapshot(tmp_path):
+    path = tmp_path / "feedback.jsonl"
+    c = TestClient(create_app(provider=FakeMT(), capabilities=CAPS, feedback_path=None))
+    assert c.post("/v1/feedback", json=FEEDBACK_BODY).status_code == 503
+    c = TestClient(create_app(provider=FakeMT(), capabilities=CAPS, feedback_path=path))
+    r = c.post("/v1/feedback", json=FEEDBACK_BODY)
+    assert r.status_code == 201
+    rec = r.json()
+    assert rec["status"] == "candidate" and rec["consent"]["use_for_training"] is False
+    lines = path.read_text().splitlines()
+    assert len(lines) == 1 and '"status":"candidate"' in lines[0]
+
+
+def test_feedback_rejects_unknown_language(tmp_path):
+    c = TestClient(create_app(provider=FakeMT(), capabilities=CAPS, feedback_path=tmp_path / "f.jsonl"))
+    r = c.post("/v1/feedback", json={**FEEDBACK_BODY, "target_lang": "xx"})
+    assert r.json()["error"]["code"] == "unknown_language"
+
+
 def test_stages_report_latency_on_success_and_failure():
     data = client().post("/v1/tts", data={"text": "hi", "target_lang": "dag"}).json()
     assert isinstance(data["latency_ms"], int) and data["latency_ms"] >= 0

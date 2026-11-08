@@ -287,7 +287,7 @@ time is dropped. The core screen is a single big microphone control, not a scrol
 
 ### 11.1 Endpoints
 Exist today (VERIFIED, tested): GET /health, GET /v1/languages, POST /v1/translate.
-Added in A1 (tested with fake providers): POST /v1/asr (audio -> transcript, with status), POST /v1/tts (text -> audio, with status), POST /v1/speech-translate (audio -> transcript + translation + audio, with per-stage status). Each stage now reports latency_ms. Still to add: POST /v1/feedback (needs the database choice in 11.3), reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
+Added in A1 (tested with fake providers): POST /v1/asr (audio -> transcript, with status), POST /v1/tts (text -> audio, with status), POST /v1/speech-translate (audio -> transcript + translation + audio, with per-stage status). Each stage now reports latency_ms. POST /v1/feedback (A1, part 13) stores candidates with a consent snapshot in an append-only JSON Lines file when LIGHTLINGO_FEEDBACK_FILE is set, and returns 503 otherwise. Nothing is trained on it. The database choice (11.3) is still open, so this file store is temporary. Still to add: reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
 are read from the source language and TTS from the target, as in /v1/speech-translate. It is separate from /v1/languages.
 
 ### 11.2 Provider design

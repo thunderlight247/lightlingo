@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from lightlingo.capabilities import CapabilityRegistry, Stage, capability_matrix, load_capabilities
+from lightlingo.feedback import FeedbackIn, FeedbackStore
 from lightlingo.languages import LanguageRegistry, load_registry
 from lightlingo.providers.base import (
     ASRProvider,
@@ -37,6 +38,7 @@ def create_app(
     tts: TTSProvider | None = None,
     capabilities: CapabilityRegistry | None = None,
     quota: QuotaGuard | None = None,
+    feedback_path: str | os.PathLike | None = None,
 ) -> FastAPI:
     app = FastAPI(title="LightLingo", version="0.0.1")
     app.state.registry = registry or load_registry()
@@ -48,6 +50,9 @@ def create_app(
     # Set LIGHTLINGO_QUOTA_FILE to persist counters across restarts; unset means in-memory only.
     app.state.quota = quota or QuotaGuard(path=os.environ.get("LIGHTLINGO_QUOTA_FILE") or None)
     app.state.breaker = CircuitBreaker()
+    # Feedback is stored only when LIGHTLINGO_FEEDBACK_FILE is set; otherwise the endpoint refuses rather than drop it.
+    feedback_path = feedback_path or os.environ.get("LIGHTLINGO_FEEDBACK_FILE")
+    app.state.feedback = FeedbackStore(feedback_path) if feedback_path else None
 
     @app.exception_handler(RequestValidationError)
     async def _on_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -135,6 +140,17 @@ def create_app(
             return {"status": "error", "provider": cap.provider, "message": "Provider returned no output.", "latency_ms": _ms(started)}
         breaker.record_success(cap.provider)
         return {"status": "ok", "provider": cap.provider, "model_version": cap.model_version, "latency_ms": _ms(started), "output": out}
+
+    @app.post("/v1/feedback", status_code=201)
+    def feedback(item: FeedbackIn):
+        reg: LanguageRegistry = app.state.registry
+        for lang in (item.source_lang, item.target_lang):
+            if reg.get(lang) is None:
+                return _error(400, "unknown_language", f"Unknown language id: {lang}")
+        store: FeedbackStore | None = app.state.feedback
+        if store is None:
+            return _error(503, "feedback_disabled", "Feedback storage is not configured.")
+        return store.add(item).model_dump()
 
     @app.post("/v1/asr")
     async def asr_only(
