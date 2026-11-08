@@ -46,6 +46,45 @@ def record_state(decisions: Iterable[ReviewDecision]) -> str:
     return "pending"
 
 
+class PostgresReviewStore:
+    """Append-only review decisions in Postgres. Decisions are never updated or deleted."""
+
+    def __init__(self, dsn: str) -> None:
+        import psycopg
+
+        self._dsn = dsn
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS review_decisions (
+                    id BIGSERIAL PRIMARY KEY,
+                    record_id TEXT NOT NULL,
+                    reviewer_id TEXT NOT NULL,
+                    verdict TEXT NOT NULL,
+                    senior BOOLEAN NOT NULL,
+                    notes TEXT,
+                    decided_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )"""
+            )
+
+    def add(self, decision: ReviewDecision) -> None:
+        import psycopg
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            conn.execute(
+                "INSERT INTO review_decisions (record_id, reviewer_id, verdict, senior, notes) VALUES (%s, %s, %s, %s, %s)",
+                (decision.record_id, decision.reviewer_id, decision.verdict, decision.senior, decision.notes),
+            )
+
+    def all(self) -> list[ReviewDecision]:
+        import psycopg
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            rows = conn.execute(
+                "SELECT record_id, reviewer_id, verdict, senior, notes FROM review_decisions ORDER BY id"
+            ).fetchall()
+        return [ReviewDecision(record_id=r[0], reviewer_id=r[1], verdict=r[2], senior=r[3], notes=r[4]) for r in rows]
+
+
 @dataclass(frozen=True)
 class DatasetVersion:
     version: int

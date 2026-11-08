@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hmac
 import os
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from lightlingo.capabilities import CapabilityRegistry, Stage, capability_matrix, load_capabilities
 from lightlingo.feedback import FeedbackIn, FeedbackStore, PostgresFeedbackStore
+from lightlingo.review import PostgresReviewStore, ReviewDecision, export_dataset, record_state
 from lightlingo.languages import LanguageRegistry, load_registry
 from lightlingo.providers.base import (
     ASRProvider,
@@ -157,6 +159,52 @@ def create_app(
         if store is None:
             return _error(503, "feedback_disabled", "Feedback storage is not configured.")
         return store.add(item).model_dump()
+
+    # Reviewer endpoints (REMEMBER.md part 13, A4). Need DATABASE_URL and LIGHTLINGO_ADMIN_TOKEN; otherwise they refuse.
+    review_store: PostgresReviewStore | None = None
+    if database_url and os.environ.get("LIGHTLINGO_ADMIN_TOKEN"):
+        review_store = PostgresReviewStore(database_url)
+    admin_token = os.environ.get("LIGHTLINGO_ADMIN_TOKEN") or ""
+
+    def _check_admin(request: Request) -> JSONResponse | None:
+        if review_store is None:
+            return _error(503, "review_disabled", "Review storage is not configured.")
+        supplied = request.headers.get("x-admin-token") or ""
+        if not hmac.compare_digest(supplied, admin_token):
+            return _error(401, "unauthorized", "Admin token missing or wrong.")
+        return None
+
+    @app.post("/v1/review/decisions", status_code=201)
+    def review_decision(request: Request, decision: ReviewDecision):
+        denied = _check_admin(request)
+        if denied:
+            return denied
+        review_store.add(decision)
+        return {"record_id": decision.record_id, "recorded": True}
+
+    @app.get("/v1/review/queue")
+    def review_queue(request: Request):
+        denied = _check_admin(request)
+        if denied:
+            return denied
+        decisions = review_store.all()
+        items = []
+        for r in app.state.feedback.all():
+            mine = [d for d in decisions if d.record_id == r.id]
+            items.append({"id": r.id, "feedback_type": r.feedback_type, "state": record_state(mine), "decisions": len(mine)})
+        return {"items": items}
+
+    @app.post("/v1/review/export")
+    def review_export(request: Request, version: int = Form(ge=1)):
+        denied = _check_admin(request)
+        if denied:
+            return denied
+        out_dir = Path(os.environ.get("LIGHTLINGO_DATASET_DIR") or "data/datasets")
+        try:
+            result = export_dataset(app.state.feedback.all(), review_store.all(), out_dir, version)
+        except FileExistsError as e:
+            return _error(409, "version_exists", str(e))
+        return {"version": result.version, "record_ids": list(result.record_ids)}
 
     @app.post("/v1/asr")
     async def asr_only(

@@ -74,6 +74,13 @@ class PostgresFeedbackStore:
             )
         return record
 
+    def all(self) -> list[FeedbackRecord]:
+        import psycopg
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            rows = conn.execute("SELECT record FROM feedback_candidates ORDER BY created_at").fetchall()
+        return [FeedbackRecord(**r[0]) for r in rows]
+
 
 class FeedbackStore:
     def __init__(self, path: str | os.PathLike) -> None:
