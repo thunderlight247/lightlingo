@@ -407,3 +407,4 @@ A7 Hardening: security review, rate limiting, privacy policy and retention, moni
 6. Claude: research hosting and GPU serving costs and permissive-licence base models, and report with sources. (Done in the chat report; Sunflower v2 findings are in docs/RESEARCH_REGISTER.md F14.)
 7. Owner: confirm whether Sunflower v2 translation covers Dagbanli (the API docs do not name Dagbani for MT), and confirm the commercial status of the product (NLLB is CC-BY-NC).
 8. Owner: add a git remote (`git remote add origin <url>`) so the commits can be pushed.
+9. Reviewer: S01 review sheet is generated at data/private/review_sheet_S01.csv (36 rows; 4 draft phrases S01_P004, S01_P006, S01_P012, S01_P017 have no audio and need a re-record or removal). Fill decision and reviewed_text per clip, then run scripts/finish_review.py. Nothing in the sheet has been reviewed yet.
