@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LightLingo review queue</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem auto; max-width: 42rem; padding: 0 1rem; color: #1a1a1a; }
+    h1 { font-size: 1.3rem; }
+    .note { background: #fff7d6; border: 1px solid #e0c200; padding: .6rem; border-radius: 6px; font-size: .9rem; }
+    .item { border: 1px solid #ccc; border-radius: 8px; padding: .8rem; margin: .8rem 0; }
+    .meta { color: #555; font-size: .85rem; }
+    button { margin-right: .4rem; padding: .4rem .8rem; font-size: .95rem; }
+    input[type=password] { width: 100%; padding: .4rem; box-sizing: border-box; }
+    #status { min-height: 1.2rem; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <h1>Review queue</h1>
+  <p class="note">Test build. Reviewers see only records the user allowed for review. Decisions are recorded with your reviewer identity; you cannot edit or delete them.</p>
+
+  <label for="token">Reviewer token</label>
+  <input id="token" type="password" autocomplete="off">
+  <p><button id="load">Load queue</button></p>
+  <div id="status" role="status"></div>
+  <div id="items"></div>
+
+  <script>
+    const tokenInput = document.getElementById("token");
+    const statusEl = document.getElementById("status");
+    const itemsEl = document.getElementById("items");
+
+    function setStatus(text) { statusEl.textContent = text; }
+
+    function describe(err, fallback) {
+      return (err && err.error && err.error.message) || fallback;
+    }
+
+    async function api(path, options = {}) {
+      const headers = Object.assign({ "x-reviewer-token": tokenInput.value }, options.headers || {});
+      const res = await fetch(path, Object.assign({}, options, { headers }));
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw body;
+      return body;
+    }
+
+    function renderItem(item) {
+      const box = document.createElement("div");
+      box.className = "item";
+
+      const text = document.createElement("div");
+      const parts = [item.feedback_type, item.source_lang + " → " + item.target_lang];
+      text.className = "meta";
+      text.textContent = parts.join(" · ") + " · " + item.state + " (" + item.decisions + " decision(s))";
+      box.appendChild(text);
+
+      if (item.correction) {
+        const c = document.createElement("p");
+        c.textContent = "Correction: " + item.correction;
+        box.appendChild(c);
+      }
+      if (item.note) {
+        const n = document.createElement("p");
+        n.textContent = "Note: " + item.note;
+        box.appendChild(n);
+      }
+
+      for (const verdict of ["approve", "reject", "clarify"]) {
+        const b = document.createElement("button");
+        b.textContent = verdict;
+        b.addEventListener("click", () => decide(item.id, verdict));
+        box.appendChild(b);
+      }
+      itemsEl.appendChild(box);
+    }
+
+    async function loadQueue() {
+      setStatus("Loading…");
+      itemsEl.textContent = "";
+      try {
+        const data = await api("/v1/review/queue");
+        if (data.items.length === 0) setStatus("No records waiting for review.");
+        else setStatus(data.items.length + " record(s).");
+        data.items.forEach(renderItem);
+      } catch (err) {
+        setStatus(describe(err, "Could not load the queue."));
+      }
+    }
+
+    async function decide(recordId, verdict) {
+      setStatus("Recording " + verdict + "…");
+      try {
+        await api("/v1/review/decisions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ record_id: recordId, verdict }),
+        });
+        setStatus("Recorded.");
+        await loadQueue();
+      } catch (err) {
+        setStatus(describe(err, "Could not record the decision."));
+      }
+    }
+
+    document.getElementById("load").addEventListener("click", loadQueue);
+  </script>
+</body>
+</html>

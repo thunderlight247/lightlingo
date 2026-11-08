@@ -54,7 +54,7 @@ def rec(rid, training=True):
         target_lang="en",
         feedback_type="wrong_translation",
         correction="fixed",
-        consent=ConsentSnapshot(use_for_training=training),
+        consent=ConsentSnapshot(use_for_review=True, use_for_training=training),
     )
 
 
@@ -118,7 +118,7 @@ def test_queue_shows_state_for_any_verified_reviewer(monkeypatch, tmp_path):
     c, _ = make_client(monkeypatch, tmp_path, [rec("a")])
     c.post("/v1/review/decisions", json={"record_id": "a", "verdict": "approve"}, headers=JUNIOR_A)
     items = c.get("/v1/review/queue", headers=JUNIOR_B).json()["items"]
-    assert items == [{"id": "a", "feedback_type": "wrong_translation", "state": "pending", "decisions": 1}]
+    assert [(i["id"], i["state"], i["decisions"]) for i in items] == [("a", "pending", 1)]
 
 
 def test_junior_cannot_export(monkeypatch, tmp_path):
@@ -146,3 +146,26 @@ def test_export_same_version_twice_is_refused(monkeypatch, tmp_path):
     c, _ = make_client(monkeypatch, tmp_path, [])
     assert c.post("/v1/review/export", data={"version": "1"}, headers=SENIOR).status_code == 200
     assert c.post("/v1/review/export", data={"version": "1"}, headers=SENIOR).status_code == 409
+
+
+def test_queue_hides_records_without_review_consent(monkeypatch, tmp_path):
+    no_review = rec("hidden")
+    no_review.consent = ConsentSnapshot(use_for_review=False, use_for_training=False)
+    c, _ = make_client(monkeypatch, tmp_path, [rec("shown"), no_review])
+    ids = [i["id"] for i in c.get("/v1/review/queue", headers=JUNIOR_A).json()["items"]]
+    assert ids == ["shown"]
+
+
+def test_queue_includes_text_for_reviewers(monkeypatch, tmp_path):
+    c, _ = make_client(monkeypatch, tmp_path, [rec("a")])
+    item = c.get("/v1/review/queue", headers=JUNIOR_A).json()["items"][0]
+    assert item["correction"] == "fixed"
+    assert item["source_lang"] == "dag" and item["target_lang"] == "en"
+
+
+def test_reviewer_page_is_served(monkeypatch, tmp_path):
+    c, _ = make_client(monkeypatch, tmp_path, [])
+    r = c.get("/app/review.html")
+    assert r.status_code == 200
+    assert "x-reviewer-token" in r.text
+    assert "/v1/review/queue" in r.text

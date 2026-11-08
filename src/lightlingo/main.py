@@ -249,8 +249,22 @@ def create_app(
         decisions = review_store.all()
         items = []
         for r in app.state.feedback.all():
+            # Only records the user allowed for review ever reach a reviewer.
+            if not r.consent.use_for_review:
+                continue
             mine = [d for d in decisions if d.record_id == r.id]
-            items.append({"id": r.id, "feedback_type": r.feedback_type, "state": record_state(mine), "decisions": len(mine)})
+            items.append(
+                {
+                    "id": r.id,
+                    "source_lang": r.source_lang,
+                    "target_lang": r.target_lang,
+                    "feedback_type": r.feedback_type,
+                    "correction": r.correction,
+                    "note": r.note,
+                    "state": record_state(mine),
+                    "decisions": len(mine),
+                }
+            )
         return {"items": items}
 
     @app.post("/v1/review/export")
