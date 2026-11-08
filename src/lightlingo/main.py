@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from lightlingo.capabilities import CapabilityRegistry, Stage, capability_matrix, load_capabilities
-from lightlingo.feedback import FeedbackIn, FeedbackStore
+from lightlingo.feedback import FeedbackIn, FeedbackStore, PostgresFeedbackStore
 from lightlingo.languages import LanguageRegistry, load_registry
 from lightlingo.providers.base import (
     ASRProvider,
@@ -50,9 +50,13 @@ def create_app(
     # Set LIGHTLINGO_QUOTA_FILE to persist counters across restarts; unset means in-memory only.
     app.state.quota = quota or QuotaGuard(path=os.environ.get("LIGHTLINGO_QUOTA_FILE") or None)
     app.state.breaker = CircuitBreaker()
-    # Feedback is stored only when LIGHTLINGO_FEEDBACK_FILE is set; otherwise the endpoint refuses rather than drop it.
+    # Feedback goes to Postgres when DATABASE_URL is set, else to LIGHTLINGO_FEEDBACK_FILE; with neither, the endpoint refuses rather than drop it.
+    database_url = os.environ.get("DATABASE_URL")
     feedback_path = feedback_path or os.environ.get("LIGHTLINGO_FEEDBACK_FILE")
-    app.state.feedback = FeedbackStore(feedback_path) if feedback_path else None
+    if database_url:
+        app.state.feedback = PostgresFeedbackStore(database_url)
+    else:
+        app.state.feedback = FeedbackStore(feedback_path) if feedback_path else None
 
     @app.exception_handler(RequestValidationError)
     async def _on_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

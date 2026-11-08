@@ -40,6 +40,41 @@ class FeedbackRecord(FeedbackIn):
     created_at: str
 
 
+class PostgresFeedbackStore:
+    """Feedback candidates in Postgres (Neon). Connection string comes from DATABASE_URL, never from code."""
+
+    def __init__(self, dsn: str) -> None:
+        import psycopg
+
+        self._dsn = dsn
+        self._lock = threading.Lock()
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS feedback_candidates (
+                    id TEXT PRIMARY KEY,
+                    created_at TIMESTAMPTZ NOT NULL,
+                    status TEXT NOT NULL,
+                    record JSONB NOT NULL
+                )"""
+            )
+
+    def add(self, item: FeedbackIn) -> FeedbackRecord:
+        import psycopg
+        from psycopg.types.json import Jsonb
+
+        record = FeedbackRecord(
+            id=uuid.uuid4().hex,
+            created_at=datetime.now(timezone.utc).isoformat(),
+            **item.model_dump(),
+        )
+        with self._lock, psycopg.connect(self._dsn, autocommit=True) as conn:
+            conn.execute(
+                "INSERT INTO feedback_candidates (id, created_at, status, record) VALUES (%s, %s, %s, %s)",
+                (record.id, record.created_at, record.status, Jsonb(record.model_dump())),
+            )
+        return record
+
+
 class FeedbackStore:
     def __init__(self, path: str | os.PathLike) -> None:
         self._path = Path(path)
