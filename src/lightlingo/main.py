@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hmac
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -35,6 +36,36 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
 
 
+# Upload and rate limits for public endpoints. Override with LIGHTLINGO_MAX_AUDIO_BYTES and LIGHTLINGO_RATE_PER_MINUTE.
+DEFAULT_MAX_AUDIO_BYTES = 10 * 1024 * 1024
+DEFAULT_RATE_PER_MINUTE = 60
+
+
+class TooLarge(Exception):
+    pass
+
+
+class RateLimiter:
+    """Fixed one-minute window per client key. In memory: resets on restart and is per process."""
+
+    def __init__(self, per_minute: int) -> None:
+        self._limit = per_minute
+        self._windows: dict[str, tuple[int, int]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        minute = int((now if now is not None else time.time()) // 60)
+        with self._lock:
+            window, count = self._windows.get(key, (minute, 0))
+            if window != minute:
+                window, count = minute, 0
+            if count >= self._limit:
+                self._windows[key] = (window, count)
+                return False
+            self._windows[key] = (window, count + 1)
+            return True
+
+
 def create_app(
     registry: LanguageRegistry | None = None,
     provider: TranslationProvider | None = None,
@@ -54,6 +85,26 @@ def create_app(
     # Set LIGHTLINGO_QUOTA_FILE to persist counters across restarts; unset means in-memory only.
     app.state.quota = quota or QuotaGuard(path=os.environ.get("LIGHTLINGO_QUOTA_FILE") or None)
     app.state.breaker = CircuitBreaker()
+    app.state.max_audio_bytes = int(os.environ.get("LIGHTLINGO_MAX_AUDIO_BYTES") or DEFAULT_MAX_AUDIO_BYTES)
+    limiter = RateLimiter(int(os.environ.get("LIGHTLINGO_RATE_PER_MINUTE") or DEFAULT_RATE_PER_MINUTE))
+
+    @app.middleware("http")
+    async def _rate_limit(request: Request, call_next):
+        if request.url.path.startswith("/v1/") and not limiter.allow(request.client.host if request.client else "unknown"):
+            return _error(429, "rate_limited", "Too many requests. Wait a minute and try again.")
+        return await call_next(request)
+
+    async def read_audio(upload: UploadFile, request: Request) -> bytes:
+        limit = app.state.max_audio_bytes
+        # Header pre-check stops huge bodies early; it allows 64 KiB for multipart overhead.
+        # The exact file limit is enforced on the bytes read below.
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > limit + 64 * 1024:
+            raise TooLarge()
+        data = await upload.read(limit + 1)
+        if len(data) > limit:
+            raise TooLarge()
+        return data
     # Feedback goes to Postgres when DATABASE_URL is set, else to LIGHTLINGO_FEEDBACK_FILE; with neither, the endpoint refuses rather than drop it.
     database_url = os.environ.get("DATABASE_URL")
     feedback_path = feedback_path or os.environ.get("LIGHTLINGO_FEEDBACK_FILE")
@@ -208,6 +259,7 @@ def create_app(
 
     @app.post("/v1/asr")
     async def asr_only(
+        request: Request,
         source_lang: str = Form(min_length=1, max_length=16),
         audio: UploadFile = File(...),
     ):
@@ -215,7 +267,10 @@ def create_app(
             return _error(400, "unknown_language", f"Unknown language id: {source_lang}")
         if app.state.asr is None:
             return {"status": "unavailable", "message": "No ASR provider configured.", "transcript": None}
-        audio_bytes = await audio.read()
+        try:
+            audio_bytes = await read_audio(audio, request)
+        except TooLarge:
+            return _error(413, "audio_too_large", f"Audio must be at most {app.state.max_audio_bytes} bytes.")
         stage = _run_stage("asr", source_lang, lambda: app.state.asr.transcribe(audio_bytes, source_lang))
         return {
             "source_lang": source_lang,
@@ -257,7 +312,10 @@ def create_app(
             return _error(400, "unsupported_pair", "This language pair is not configured")
 
         stages: dict[str, dict] = {}
-        audio_bytes = await audio.read()
+        try:
+            audio_bytes = await read_audio(audio, request)
+        except TooLarge:
+            return _error(413, "audio_too_large", f"Audio must be at most {app.state.max_audio_bytes} bytes.")
 
         run = _run_stage
         asr_stage = run("asr", source_lang, lambda: app.state.asr.transcribe(audio_bytes, source_lang)) if app.state.asr else {"status": "unavailable", "message": "No ASR provider configured."}
