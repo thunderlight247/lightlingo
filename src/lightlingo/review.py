@@ -21,11 +21,30 @@ from lightlingo.feedback import FeedbackRecord
 Verdict = Literal["approve", "reject", "clarify"]
 
 
+def hash_token(token: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 class ReviewDecision(BaseModel):
     record_id: str
     reviewer_id: str
     verdict: Verdict
     senior: bool = False
+    notes: str | None = None
+
+
+class Reviewer(BaseModel):
+    reviewer_id: str
+    senior: bool = False
+
+
+class DecisionIn(BaseModel):
+    """What a reviewer sends. Identity and seniority come from the verified token, never from the body."""
+
+    record_id: str
+    verdict: Verdict
     notes: str | None = None
 
 
@@ -65,6 +84,15 @@ class PostgresReviewStore:
                     decided_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 )"""
             )
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS reviewers (
+                    reviewer_id TEXT PRIMARY KEY,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    senior BOOLEAN NOT NULL DEFAULT false,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    revoked_at TIMESTAMPTZ
+                )"""
+            )
 
     def add(self, decision: ReviewDecision) -> None:
         import psycopg
@@ -83,6 +111,34 @@ class PostgresReviewStore:
                 "SELECT record_id, reviewer_id, verdict, senior, notes FROM review_decisions ORDER BY id"
             ).fetchall()
         return [ReviewDecision(record_id=r[0], reviewer_id=r[1], verdict=r[2], senior=r[3], notes=r[4]) for r in rows]
+
+    def add_reviewer(self, reviewer_id: str, token: str, senior: bool) -> None:
+        import psycopg
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            conn.execute(
+                "INSERT INTO reviewers (reviewer_id, token_hash, senior) VALUES (%s, %s, %s)",
+                (reviewer_id, hash_token(token), senior),
+            )
+
+    def reviewer_for_token(self, token: str) -> Reviewer | None:
+        import psycopg
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            row = conn.execute(
+                "SELECT reviewer_id, senior FROM reviewers WHERE token_hash = %s AND revoked_at IS NULL",
+                (hash_token(token),),
+            ).fetchone()
+        return Reviewer(reviewer_id=row[0], senior=row[1]) if row else None
+
+    def revoke_reviewer(self, reviewer_id: str) -> int:
+        import psycopg
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            return conn.execute(
+                "UPDATE reviewers SET revoked_at = now() WHERE reviewer_id = %s AND revoked_at IS NULL",
+                (reviewer_id,),
+            ).rowcount
 
 
 @dataclass(frozen=True)

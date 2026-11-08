@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import base64
-import hmac
 import os
 import threading
 import time
@@ -15,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from lightlingo.capabilities import CapabilityRegistry, Stage, capability_matrix, load_capabilities
 from lightlingo.feedback import FeedbackIn, FeedbackStore, PostgresFeedbackStore
-from lightlingo.review import PostgresReviewStore, ReviewDecision, export_dataset, record_state
+from lightlingo.review import DecisionIn, PostgresReviewStore, Reviewer, ReviewDecision, export_dataset, record_state
 from lightlingo.languages import LanguageRegistry, load_registry
 from lightlingo.providers.base import (
     ASRProvider,
@@ -211,33 +210,42 @@ def create_app(
             return _error(503, "feedback_disabled", "Feedback storage is not configured.")
         return store.add(item).model_dump()
 
-    # Reviewer endpoints (REMEMBER.md part 13, A4). Need DATABASE_URL and LIGHTLINGO_ADMIN_TOKEN; otherwise they refuse.
+    # Reviewer endpoints (REMEMBER.md part 13, A4). Need DATABASE_URL and a reviewer token (scripts/reviewers.py); otherwise they refuse.
     review_store: PostgresReviewStore | None = None
-    if database_url and os.environ.get("LIGHTLINGO_ADMIN_TOKEN"):
+    if database_url:
         review_store = PostgresReviewStore(database_url)
-    admin_token = os.environ.get("LIGHTLINGO_ADMIN_TOKEN") or ""
 
-    def _check_admin(request: Request) -> JSONResponse | None:
+    def _reviewer(request: Request, senior_only: bool = False) -> Reviewer | JSONResponse:
         if review_store is None:
             return _error(503, "review_disabled", "Review storage is not configured.")
-        supplied = request.headers.get("x-admin-token") or ""
-        if not hmac.compare_digest(supplied, admin_token):
-            return _error(401, "unauthorized", "Admin token missing or wrong.")
-        return None
+        token = request.headers.get("x-reviewer-token") or ""
+        reviewer = review_store.reviewer_for_token(token) if token else None
+        if reviewer is None:
+            return _error(401, "unauthorized", "Reviewer token missing, wrong, or revoked.")
+        if senior_only and not reviewer.senior:
+            return _error(403, "senior_required", "Only a senior reviewer can export a dataset.")
+        return reviewer
 
     @app.post("/v1/review/decisions", status_code=201)
-    def review_decision(request: Request, decision: ReviewDecision):
-        denied = _check_admin(request)
-        if denied:
-            return denied
+    def review_decision(request: Request, body: DecisionIn):
+        who = _reviewer(request)
+        if isinstance(who, JSONResponse):
+            return who
+        decision = ReviewDecision(
+            record_id=body.record_id,
+            reviewer_id=who.reviewer_id,
+            verdict=body.verdict,
+            senior=who.senior and body.verdict == "approve",
+            notes=body.notes,
+        )
         review_store.add(decision)
-        return {"record_id": decision.record_id, "recorded": True}
+        return {"record_id": decision.record_id, "reviewer_id": who.reviewer_id, "recorded": True}
 
     @app.get("/v1/review/queue")
     def review_queue(request: Request):
-        denied = _check_admin(request)
-        if denied:
-            return denied
+        who = _reviewer(request)
+        if isinstance(who, JSONResponse):
+            return who
         decisions = review_store.all()
         items = []
         for r in app.state.feedback.all():
@@ -247,9 +255,9 @@ def create_app(
 
     @app.post("/v1/review/export")
     def review_export(request: Request, version: int = Form(ge=1)):
-        denied = _check_admin(request)
-        if denied:
-            return denied
+        who = _reviewer(request, senior_only=True)
+        if isinstance(who, JSONResponse):
+            return who
         out_dir = Path(os.environ.get("LIGHTLINGO_DATASET_DIR") or "data/datasets")
         try:
             result = export_dataset(app.state.feedback.all(), review_store.all(), out_dir, version)
