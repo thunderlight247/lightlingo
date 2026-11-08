@@ -100,9 +100,10 @@ Findings (all in docs/RESEARCH_REGISTER.md, F1 to F13):
 - src/lightlingo/metrics.py (WER/CER; NFC, casefold, punctuation removed, apostrophes kept; spelling variants NOT unified, deliberately).
 - src/lightlingo/asr_eval.py + scripts/score_asr.py (micro-averaged corpus WER/CER, reports missing/unmatched clips),
   scripts/asr_diagnostics.py (statistics only, never prints transcript text).
-- Reviewer tooling (review_sheet.py, make_review_sheet.py, finish_review.py, test_review_sheet.py) is NOT in the repo or in git history
-  (checked 2026-11-08). References removed from this record until the owner supplies the files. Only the template
-  data/schemas/review_sheet_template.csv exists.
+- Reviewer tooling (rewritten 2026-11-08, after the originals could not be recovered): src/lightlingo/review_sheet.py,
+  scripts/make_review_sheet.py (drafts + audio dir -> CSV sheet), scripts/finish_review.py (completed sheet -> reviewed TSV; writes nothing
+  if any row is invalid), tests/test_review_sheet.py. The originals' behaviour is NOT known to match. Columns follow
+  data/schemas/review_sheet_template.csv only in spirit; the sheet has its own simpler header.
 
 ### First real ASR run on S01 (Kaggle notebook, Sunbird model)
 - Setup lessons: Kaggle needs phone verification before Internet and GPU can be enabled; dataset must be attached via Add Input ->
@@ -139,6 +140,8 @@ Findings (all in docs/RESEARCH_REGISTER.md, F1 to F13):
     python scripts/validate_benchmark.py        # validate benchmark JSONL
     python scripts/import_elicitation.py data/private/elicitation_S01.csv
     python scripts/export_reference_tsv.py data/private/elicitation_S01.csv
+    python scripts/make_review_sheet.py data/private/references_draft.tsv data/private/audio/S01 data/private/review_sheet_S01.csv
+    python scripts/finish_review.py data/private/review_sheet_S01.csv data/private/references_reviewed.tsv
     python scripts/score_asr.py REFERENCES.tsv HYPOTHESES.tsv
     python scripts/asr_diagnostics.py REFERENCES.tsv HYPOTHESES.tsv
 
