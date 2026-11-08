@@ -113,6 +113,45 @@ def test_no_tts_provider_still_returns_text():
     assert data["stages"]["tts"]["status"] == "unavailable"
 
 
+def test_asr_endpoint_returns_transcript_and_status():
+    data = client().post("/v1/asr", data={"source_lang": "en"}, files={"audio": ("c.wav", b"0123", "audio/wav")}).json()
+    assert data["transcript"] == "heard-4"
+    assert data["status"] == "ok" and data["provider"] == "fake-asr"
+
+
+def test_asr_endpoint_unavailable_without_provider_or_capability():
+    c = client(asr=None)
+    data = c.post("/v1/asr", data={"source_lang": "en"}, files={"audio": ("c.wav", b"0", "audio/wav")}).json()
+    assert data["status"] == "unavailable" and data["transcript"] is None
+    data = client(caps=CapabilityRegistry(capabilities=[])).post(
+        "/v1/asr", data={"source_lang": "en"}, files={"audio": ("c.wav", b"0", "audio/wav")}
+    ).json()
+    assert data["status"] == "unavailable" and data["transcript"] is None
+
+
+def test_asr_endpoint_provider_down_reported_not_faked():
+    data = client(asr=DownASR()).post(
+        "/v1/asr", data={"source_lang": "en"}, files={"audio": ("c.wav", b"0", "audio/wav")}
+    ).json()
+    assert data["status"] == "unavailable" and data["transcript"] is None
+
+
+def test_tts_endpoint_returns_audio_and_status():
+    data = client().post("/v1/tts", data={"text": "hi", "target_lang": "dag"}).json()
+    assert base64.b64decode(data["speech_base64"]) == b"audio:hi"
+    assert data["status"] == "ok" and data["provider"] == "fake-tts"
+
+
+def test_tts_endpoint_error_and_unavailable_paths():
+    data = client(tts=BrokenTTS()).post("/v1/tts", data={"text": "hi", "target_lang": "dag"}).json()
+    assert data["status"] == "error" and data["speech_base64"] is None
+    data = client(tts=None).post("/v1/tts", data={"text": "hi", "target_lang": "dag"}).json()
+    assert data["status"] == "unavailable" and data["speech_base64"] is None
+    # 'en' has no TTS capability in CAPS, so the stage is unavailable even with a provider.
+    data = client().post("/v1/tts", data={"text": "hi", "target_lang": "en"}).json()
+    assert data["status"] == "unavailable" and data["speech_base64"] is None
+
+
 def test_identical_and_unknown_languages_rejected():
     assert post(client(), src="en", tgt="en").json()["error"]["code"] == "identical_languages"
     assert post(client(), src="xx").json()["error"]["code"] == "unknown_language"

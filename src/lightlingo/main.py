@@ -101,6 +101,59 @@ def create_app(
             model_version=provider.version,
         )
 
+    def _run_stage(stage: str, language: str, call) -> dict:
+        """Run one provider call under the capability registry and quota guard. Never fabricates output."""
+        cap = app.state.capabilities.get(language, Stage(stage))
+        if cap is None:
+            return {"status": "unavailable", "message": f"No {stage} provider for {language}."}
+        try:
+            app.state.quota.consume(cap.provider)
+        except QuotaExceeded:
+            return {"status": "unavailable", "provider": cap.provider, "message": "Provider quota reached."}
+        try:
+            out = call()
+        except ProviderUnavailable:
+            return {"status": "unavailable", "provider": cap.provider, "message": "Provider is unavailable."}
+        except ProviderError:
+            return {"status": "error", "provider": cap.provider, "message": "Provider failed."}
+        if not out:
+            return {"status": "error", "provider": cap.provider, "message": "Provider returned no output."}
+        return {"status": "ok", "provider": cap.provider, "model_version": cap.model_version, "output": out}
+
+    @app.post("/v1/asr")
+    async def asr_only(
+        source_lang: str = Form(min_length=1, max_length=16),
+        audio: UploadFile = File(...),
+    ):
+        if app.state.registry.get(source_lang) is None:
+            return _error(400, "unknown_language", f"Unknown language id: {source_lang}")
+        if app.state.asr is None:
+            return {"status": "unavailable", "message": "No ASR provider configured.", "transcript": None}
+        audio_bytes = await audio.read()
+        stage = _run_stage("asr", source_lang, lambda: app.state.asr.transcribe(audio_bytes, source_lang))
+        return {
+            "source_lang": source_lang,
+            "transcript": stage.pop("output", None),
+            **stage,
+        }
+
+    @app.post("/v1/tts")
+    def tts_only(
+        text: str = Form(min_length=1, max_length=2000),
+        target_lang: str = Form(min_length=1, max_length=16),
+    ):
+        if app.state.registry.get(target_lang) is None:
+            return _error(400, "unknown_language", f"Unknown language id: {target_lang}")
+        if app.state.tts is None:
+            return {"status": "unavailable", "message": "No TTS provider configured.", "speech_base64": None}
+        stage = _run_stage("tts", target_lang, lambda: app.state.tts.synthesize(text, target_lang))
+        speech = stage.pop("output", None)
+        return {
+            "target_lang": target_lang,
+            "speech_base64": base64.b64encode(speech).decode("ascii") if speech else None,
+            **stage,
+        }
+
     @app.post("/v1/speech-translate")
     async def speech_translate(
         request: Request,
@@ -117,28 +170,10 @@ def create_app(
         if not reg.has_pair(source_lang, target_lang):
             return _error(400, "unsupported_pair", "This language pair is not configured")
 
-        caps: CapabilityRegistry = app.state.capabilities
         stages: dict[str, dict] = {}
         audio_bytes = await audio.read()
 
-        def run(stage: str, language: str, call):
-            cap = caps.get(language, Stage(stage))
-            if cap is None:
-                return {"status": "unavailable", "message": f"No {stage} provider for {language}."}
-            try:
-                app.state.quota.consume(cap.provider)
-            except QuotaExceeded:
-                return {"status": "unavailable", "provider": cap.provider, "message": "Provider quota reached."}
-            try:
-                out = call()
-            except ProviderUnavailable:
-                return {"status": "unavailable", "provider": cap.provider, "message": "Provider is unavailable."}
-            except ProviderError:
-                return {"status": "error", "provider": cap.provider, "message": "Provider failed."}
-            if not out:
-                return {"status": "error", "provider": cap.provider, "message": "Provider returned no output."}
-            return {"status": "ok", "provider": cap.provider, "model_version": cap.model_version, "output": out}
-
+        run = _run_stage
         asr_stage = run("asr", source_lang, lambda: app.state.asr.transcribe(audio_bytes, source_lang)) if app.state.asr else {"status": "unavailable", "message": "No ASR provider configured."}
         stages["asr"] = {k: v for k, v in asr_stage.items() if k != "output"}
         transcript = asr_stage.get("output")

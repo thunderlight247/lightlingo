@@ -287,8 +287,7 @@ time is dropped. The core screen is a single big microphone control, not a scrol
 
 ### 11.1 Endpoints
 Exist today (VERIFIED, tested): GET /health, GET /v1/languages, POST /v1/translate.
-To add: POST /v1/asr (audio -> text), POST /v1/tts (text -> audio), POST /v1/speech-translate (audio -> transcript + translation + audio,
-with per-stage status, provider, model version, latency), POST /v1/feedback, reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
+Added in A1 (tested with fake providers): POST /v1/asr (audio -> transcript, with status), POST /v1/tts (text -> audio, with status), POST /v1/speech-translate (audio -> transcript + translation + audio, with per-stage status). Still to add: provider, model version and latency fields on each stage, POST /v1/feedback, reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
 are read from the source language and TTS from the target, as in /v1/speech-translate. It is separate from /v1/languages.
 
 ### 11.2 Provider design
