@@ -60,3 +60,14 @@ Alternatives: native Android app first (slower to test, app-store review); text-
 Consequences: A1 (provider interfaces, capability registry, quota guard, /v1/speech-translate) is the backend for this build.
 A2 (real providers) and hosting stay blocked until the owner accepts this decision and answers REMEMBER.md part 18.
 Acceptance: owner review of REMEMBER.md parts 9-18. Change Status to ACCEPTED when that review is done.
+
+## 010 - Neon Postgres for feedback storage; JSON Lines as fallback (2026-11-08)
+Context: feedback candidates need a real database before testers use the app. The owner chose Neon project `lightlingo`.
+Decision:
+- Feedback goes to Neon Postgres (table feedback_candidates) when DATABASE_URL is set. The JSON Lines store stays as a fallback when LIGHTLINGO_FEEDBACK_FILE is set.
+- Driver: psycopg 3, because the backend is a long-running Python FastAPI server. @neondatabase/serverless is for Node/edge and does not apply.
+- App traffic uses the pooled DATABASE_URL.
+- The connection string is read from the environment only (.env.local, git-ignored). It is never written to tracked files.
+Consequences: the feedback endpoint works with Neon. Feedback is still candidate data only; it is never used for training without review and consent.
+Verified: pytest 92 passed; live server POST /v1/feedback returned 201 and the row was read back from Neon.
+Open: the password exposed in chat must be rotated; test rows in the production branch are not yet removed.

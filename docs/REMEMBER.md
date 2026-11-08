@@ -287,7 +287,7 @@ time is dropped. The core screen is a single big microphone control, not a scrol
 
 ### 11.1 Endpoints
 Exist today (VERIFIED, tested): GET /health, GET /v1/languages, POST /v1/translate.
-Added in A1 (tested with fake providers): POST /v1/asr (audio -> transcript, with status), POST /v1/tts (text -> audio, with status), POST /v1/speech-translate (audio -> transcript + translation + audio, with per-stage status). Each stage now reports latency_ms. POST /v1/feedback (A1, part 13) stores candidates with a consent snapshot in an append-only JSON Lines file when LIGHTLINGO_FEEDBACK_FILE is set, and returns 503 otherwise. Nothing is trained on it. The database choice (11.3) is still open, so this file store is temporary. Still to add: reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
+Added in A1 (tested with fake providers): POST /v1/asr (audio -> transcript, with status), POST /v1/tts (text -> audio, with status), POST /v1/speech-translate (audio -> transcript + translation + audio, with per-stage status). Each stage now reports latency_ms. POST /v1/feedback (A1, part 13) stores candidates with a consent snapshot in Neon Postgres (table feedback_candidates) when DATABASE_URL is set, else in an append-only JSON Lines file when LIGHTLINGO_FEEDBACK_FILE is set, and returns 503 with neither. Nothing is trained on it. Neon was connected and verified end to end (project lightlingo, production branch). Still to add: reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
 are read from the source language and TTS from the target, as in /v1/speech-translate. It is separate from /v1/languages.
 
 ### 11.2 Provider design
@@ -302,7 +302,7 @@ are read from the source language and TTS from the target, as in /v1/speech-tran
 testers (code only, no names), sessions (consent flags per use), utterances (language, optional audio reference, transcript),
 translations (provider, version, text), feedback (type, correction, consent snapshot), review_tasks (status, reviewers, notes),
 approved_examples (version, provenance, rights), dataset_versions, provider_registry, audit_log. Retention rule: delete raw audio after
-a set period unless consent allows keeping it. Database choice and hosting not decided (Postgres is the likely fit; confirm).
+a set period unless consent allows keeping it. Database: Neon Postgres (chosen; see DECISIONS.md). Hosting not decided.
 
 ### 11.4 Hosting (UNVERIFIED, to research before deciding)
 Frontend and API hosting options, GPU serving options for Sunbird ASR (about 2B parameters; roughly 8 GB in float32 by arithmetic,
