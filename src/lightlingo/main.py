@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import os
+import time
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -17,8 +18,12 @@ from lightlingo.providers.base import (
     TranslationProvider,
     TTSProvider,
 )
-from lightlingo.quota import QuotaExceeded, QuotaGuard
+from lightlingo.quota import CircuitBreaker, CircuitOpen, QuotaExceeded, QuotaGuard
 from lightlingo.schemas import HealthResponse, TranslateRequest, TranslateResponse, TranslateStatus
+
+
+def _ms(started: float) -> int:
+    return round((time.perf_counter() - started) * 1000)
 
 
 def _error(status: int, code: str, message: str) -> JSONResponse:
@@ -42,6 +47,7 @@ def create_app(
     app.state.capabilities.validate_against(app.state.registry)
     # Set LIGHTLINGO_QUOTA_FILE to persist counters across restarts; unset means in-memory only.
     app.state.quota = quota or QuotaGuard(path=os.environ.get("LIGHTLINGO_QUOTA_FILE") or None)
+    app.state.breaker = CircuitBreaker()
 
     @app.exception_handler(RequestValidationError)
     async def _on_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -106,19 +112,29 @@ def create_app(
         cap = app.state.capabilities.get(language, Stage(stage))
         if cap is None:
             return {"status": "unavailable", "message": f"No {stage} provider for {language}."}
+        breaker: CircuitBreaker = app.state.breaker
+        try:
+            breaker.check(cap.provider)
+        except CircuitOpen:
+            return {"status": "unavailable", "provider": cap.provider, "message": "Provider is paused after repeated failures."}
         try:
             app.state.quota.consume(cap.provider)
         except QuotaExceeded:
             return {"status": "unavailable", "provider": cap.provider, "message": "Provider quota reached."}
+        started = time.perf_counter()
         try:
             out = call()
         except ProviderUnavailable:
-            return {"status": "unavailable", "provider": cap.provider, "message": "Provider is unavailable."}
+            breaker.record_failure(cap.provider)
+            return {"status": "unavailable", "provider": cap.provider, "message": "Provider is unavailable.", "latency_ms": _ms(started)}
         except ProviderError:
-            return {"status": "error", "provider": cap.provider, "message": "Provider failed."}
+            breaker.record_failure(cap.provider)
+            return {"status": "error", "provider": cap.provider, "message": "Provider failed.", "latency_ms": _ms(started)}
         if not out:
-            return {"status": "error", "provider": cap.provider, "message": "Provider returned no output."}
-        return {"status": "ok", "provider": cap.provider, "model_version": cap.model_version, "output": out}
+            breaker.record_failure(cap.provider)
+            return {"status": "error", "provider": cap.provider, "message": "Provider returned no output.", "latency_ms": _ms(started)}
+        breaker.record_success(cap.provider)
+        return {"status": "ok", "provider": cap.provider, "model_version": cap.model_version, "latency_ms": _ms(started), "output": out}
 
     @app.post("/v1/asr")
     async def asr_only(

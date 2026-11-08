@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -14,6 +15,42 @@ from typing import Callable
 
 class QuotaExceeded(Exception):
     """The provider's daily or monthly cap has been reached."""
+
+
+class CircuitOpen(Exception):
+    """The provider failed too many times in a row and is paused."""
+
+
+class CircuitBreaker:
+    """In-memory: after `threshold` consecutive failures a provider is paused for `cooldown` seconds.
+
+    Not persisted: a restart resets it, which is acceptable because it only pauses calls.
+    """
+
+    def __init__(self, threshold: int = 5, cooldown: float = 60.0, clock: Callable[[], float] = time.monotonic) -> None:
+        self.threshold = threshold
+        self.cooldown = cooldown
+        self._clock = clock
+        self._failures: dict[str, int] = {}
+        self._opened_at: dict[str, float] = {}
+
+    def check(self, provider: str) -> None:
+        opened = self._opened_at.get(provider)
+        if opened is not None:
+            if self._clock() - opened < self.cooldown:
+                raise CircuitOpen(f"{provider}: paused after repeated failures")
+            # Cooldown over: allow one trial call.
+            del self._opened_at[provider]
+            self._failures[provider] = self.threshold - 1
+
+    def record_success(self, provider: str) -> None:
+        self._failures.pop(provider, None)
+        self._opened_at.pop(provider, None)
+
+    def record_failure(self, provider: str) -> None:
+        self._failures[provider] = self._failures.get(provider, 0) + 1
+        if self._failures[provider] >= self.threshold:
+            self._opened_at[provider] = self._clock()
 
 
 class QuotaGuard:

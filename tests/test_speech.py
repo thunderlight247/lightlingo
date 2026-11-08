@@ -1,12 +1,13 @@
 import base64
 from datetime import datetime, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from lightlingo.capabilities import Capability, CapabilityRegistry, Stage, load_capabilities
 from lightlingo.main import create_app
 from lightlingo.providers.base import ASRProvider, ProviderError, ProviderUnavailable, TranslationProvider, TTSProvider
-from lightlingo.quota import QuotaExceeded, QuotaGuard
+from lightlingo.quota import CircuitBreaker, CircuitOpen, QuotaExceeded, QuotaGuard
 
 
 class FakeASR(ASRProvider):
@@ -134,6 +135,48 @@ def test_asr_endpoint_provider_down_reported_not_faked():
         "/v1/asr", data={"source_lang": "en"}, files={"audio": ("c.wav", b"0", "audio/wav")}
     ).json()
     assert data["status"] == "unavailable" and data["transcript"] is None
+
+
+def test_breaker_allows_trial_after_cooldown_and_resets_on_success():
+    now = [0.0]
+    b = CircuitBreaker(threshold=2, cooldown=10, clock=lambda: now[0])
+    b.record_failure("p")
+    b.record_failure("p")
+    with pytest.raises(CircuitOpen):
+        b.check("p")
+    now[0] = 11
+    b.check("p")  # trial allowed after cooldown
+    b.record_failure("p")
+    with pytest.raises(CircuitOpen):
+        b.check("p")  # one failure in trial re-opens it
+    now[0] = 30
+    b.check("p")
+    b.record_success("p")
+    b.check("p")  # success clears the state
+
+
+def test_circuit_opens_after_repeated_failures_and_stops_calling_provider():
+    calls = []
+
+    class CountingDownASR(FakeASR):
+        def transcribe(self, audio, language):
+            calls.append(1)
+            raise ProviderUnavailable("down")
+
+    c = client(asr=CountingDownASR())
+    for _ in range(5):
+        post(c).json()
+    assert len(calls) == 5
+    data = post(c).json()
+    assert data["stages"]["asr"]["status"] == "unavailable"
+    assert len(calls) == 5  # open circuit: provider not called again
+
+
+def test_stages_report_latency_on_success_and_failure():
+    data = client().post("/v1/tts", data={"text": "hi", "target_lang": "dag"}).json()
+    assert isinstance(data["latency_ms"], int) and data["latency_ms"] >= 0
+    data = client(tts=BrokenTTS()).post("/v1/tts", data={"text": "hi", "target_lang": "dag"}).json()
+    assert isinstance(data["latency_ms"], int) and data["latency_ms"] >= 0
 
 
 def test_tts_endpoint_returns_audio_and_status():

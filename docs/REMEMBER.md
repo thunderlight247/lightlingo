@@ -287,14 +287,15 @@ time is dropped. The core screen is a single big microphone control, not a scrol
 
 ### 11.1 Endpoints
 Exist today (VERIFIED, tested): GET /health, GET /v1/languages, POST /v1/translate.
-Added in A1 (tested with fake providers): POST /v1/asr (audio -> transcript, with status), POST /v1/tts (text -> audio, with status), POST /v1/speech-translate (audio -> transcript + translation + audio, with per-stage status). Still to add: provider, model version and latency fields on each stage, POST /v1/feedback, reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
+Added in A1 (tested with fake providers): POST /v1/asr (audio -> transcript, with status), POST /v1/tts (text -> audio, with status), POST /v1/speech-translate (audio -> transcript + translation + audio, with per-stage status). Each stage now reports latency_ms. Still to add: POST /v1/feedback (needs the database choice in 11.3), reviewer/admin endpoints. GET /v1/capability-matrix (added in A1) lists asr, mt and tts status per configured pair; ASR and MT
 are read from the source language and TTS from the target, as in /v1/speech-translate. It is separate from /v1/languages.
 
 ### 11.2 Provider design
 - Keep the existing TranslationProvider; add ASRProvider and TTSProvider with the same rules: real output or an explicit unavailable/error.
 - Capability registry (config): language -> {asr, mt, tts} -> provider name, model version, status, evidence link.
-- Cost and quota guards: persisted call counters, hard caps per day/month, throttle (Khaya free tier is 10 requests/minute), circuit
-  breaker after repeated failures, fallback to "unavailable" without fabricating.
+- Cost and quota guards: persisted call counters, hard caps per day/month, circuit breaker after 5 consecutive failures (paused 60 s,
+  in-memory, one trial call after the pause), fallback to "unavailable" without fabricating. Not yet built: throttle for the Khaya
+  free tier (10 requests/minute).
 - Every response records provider, model version and latency, so quality can be traced to a component.
 
 ### 11.3 Data model (tables, PROPOSED)
