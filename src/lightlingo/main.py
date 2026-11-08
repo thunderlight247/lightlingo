@@ -8,7 +8,7 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from lightlingo.capabilities import CapabilityRegistry, Stage, load_capabilities
+from lightlingo.capabilities import CapabilityRegistry, Stage, capability_matrix, load_capabilities
 from lightlingo.languages import LanguageRegistry, load_registry
 from lightlingo.providers.base import (
     ASRProvider,
@@ -56,6 +56,10 @@ def create_app(
     @app.get("/v1/languages", response_model=LanguageRegistry)
     def languages() -> LanguageRegistry:
         return app.state.registry
+
+    @app.get("/v1/capability-matrix")
+    def get_capability_matrix() -> list[dict]:
+        return capability_matrix(app.state.registry, app.state.capabilities)
 
     def _unavailable(req: TranslateRequest, message: str) -> JSONResponse:
         body = TranslateResponse(

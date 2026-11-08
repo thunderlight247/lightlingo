@@ -61,6 +61,23 @@ class CapabilityRegistry(BaseModel):
         return StageStatus.available if self.get(language, stage) else StageStatus.unavailable
 
 
+def capability_matrix(languages: LanguageRegistry, caps: CapabilityRegistry) -> list[dict]:
+    """One row per configured pair. ASR and MT are read from the source language, TTS from the target,
+    matching how /v1/speech-translate routes stages."""
+    rows = []
+    for pair in languages.pairs:
+        rows.append(
+            {
+                "source_lang": pair.source,
+                "target_lang": pair.target,
+                "asr": caps.status(pair.source, Stage.asr).value,
+                "mt": caps.status(pair.source, Stage.mt).value,
+                "tts": caps.status(pair.target, Stage.tts).value,
+            }
+        )
+    return rows
+
+
 def load_capabilities(path: Path = DEFAULT_CAPABILITIES_PATH) -> CapabilityRegistry:
     with open(path, encoding="utf-8") as f:
         return CapabilityRegistry.model_validate(json.load(f))

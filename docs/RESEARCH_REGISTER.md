@@ -107,6 +107,13 @@ Open questions carried forward (not blockers for Milestone 3): Khaya terms/prici
 - Sunbird Whisper, revision 4583c9dd251c422a4325fb0a0a509a3828097be2, transformers 5.16.1, torch 2.11.0+cu128, torch.float32, greedy decoding, Kaggle GPU. 43 clips transcribed, 0 skipped.
 - Language-token check: forcing the English or Dagaare token instead of Dagbani changed the output on 8/8 test clips, so the Dagbani token is applied (model config forces no language of its own). This does not show the output is correct.
 - One speaker is a pipeline test, not an accuracy estimate. Scoring against reviewed transcripts still pending.
+
+### F14. Sunflower v2 coverage and API terms (access date 2026-11-08)
+- Sunflower v2 ASR (SunflowerASR, 51 languages; the Sunbird article says 1.55B params, the HF page says 2B): the Sunbird API docs list Dagbani (`dag`) among the 51 supported ASR languages (REPORTED from a search snippet of https://api.sunbird.ai/docs; the live page did not render its text). The Sunbird speech benchmark dataset includes Dagbani clips (REPORTED from a search snippet of the HF dataset page).
+- Sunflower v2 translation (SALT-69 covers 68 languages plus French): the Sunbird article does not list languages by code, and the API docs say "67 African languages plus English" without naming Dagbani. Dagbanli MT coverage is UNVERIFIED.
+- Licence: Sunbird's article says all v2 models and datasets are open licence on Hugging Face (REPORTED). The SunflowerASR HF page text fetched here gave no licence. Check each model card before relying on it.
+- API terms: the Sunbird API docs page did not expose its terms in the fetched text. Commercial use of the hosted API is UNVERIFIED.
+- Caveat: the Sunbird article's ASR results are the vendor's own benchmarks. They are not evidence for Dagbanli on our data.
 - Rough comparison for S01 against UNREVIEWED draft references (written during the session, not verified transcripts): 36 clips scored,
   corpus WER 0.891, CER 0.610; 7 clips with _a/_b variants unmatched. NOT an accuracy estimate (reference noise, short phrases, spelling
   variation, one speaker). Far above the model card's reported 0.321 on read speech from its source datasets; cause unknown until

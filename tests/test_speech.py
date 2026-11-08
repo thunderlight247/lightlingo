@@ -175,6 +175,16 @@ def test_quota_is_per_provider():
     guard.consume("b")  # different provider, not blocked
 
 
+def test_capability_matrix_routes_asr_mt_from_source_and_tts_from_target():
+    rows = client().get("/v1/capability-matrix").json()
+    row = next(r for r in rows if r["source_lang"] == "en" and r["target_lang"] == "dag")
+    # en has ASR and MT in CAPS; dag has TTS in CAPS.
+    assert row == {"source_lang": "en", "target_lang": "dag", "asr": "available", "mt": "available", "tts": "available"}
+    # Pairs with no capabilities report unavailable rather than being left out.
+    other = next(r for r in rows if r["source_lang"] == "dag" and r["target_lang"] == "en")
+    assert other["asr"] == "unavailable" and other["mt"] == "unavailable" and other["tts"] == "unavailable"
+
+
 def test_default_capability_config_loads_and_validates():
     from lightlingo.languages import load_registry
 
