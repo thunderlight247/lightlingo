@@ -404,4 +404,6 @@ A7 Hardening: security review, rate limiting, privacy policy and retention, moni
 3. Claude: build A1 (backend orchestration, fake providers, tests) which needs nothing from outside.
 4. Owner: get Khaya v2 request/response examples and read the Terms of Use; decide the budget route in part 15.
 5. Both: confirm the reviewer, finish the reviewed transcripts for S01, then re-score the ASR properly.
-6. Claude: research hosting and GPU serving costs and permissive-licence base models, and report with sources.
+6. Claude: research hosting and GPU serving costs and permissive-licence base models, and report with sources. (Done in the chat report; Sunflower v2 findings are in docs/RESEARCH_REGISTER.md F14.)
+7. Owner: confirm whether Sunflower v2 translation covers Dagbanli (the API docs do not name Dagbani for MT), and confirm the commercial status of the product (NLLB is CC-BY-NC).
+8. Owner: add a git remote (`git remote add origin <url>`) so the commits can be pushed.
