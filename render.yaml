@@ -1,0 +1,16 @@
+# Render blueprint for the LightLingo TEST BUILD. No secrets here: set DATABASE_URL in the Render dashboard.
+services:
+  - type: web
+    name: lightlingo
+    runtime: python
+    plan: free
+    buildCommand: pip install -e .
+    startCommand: uvicorn lightlingo.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: DATABASE_URL
+        sync: false
+      - key: LIGHTLINGO_RATE_PER_MINUTE
+        value: "60"
