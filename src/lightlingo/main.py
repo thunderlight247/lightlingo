@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 import os
 import threading
 import time
@@ -9,12 +10,12 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from lightlingo.capabilities import CapabilityRegistry, Stage, capability_matrix, load_capabilities
 from lightlingo.feedback import FeedbackIn, FeedbackStore, PostgresFeedbackStore
-from lightlingo.review import DecisionIn, PostgresReviewStore, Reviewer, ReviewDecision, export_dataset, record_state
+from lightlingo.review import DecisionIn, PostgresReviewStore, Reviewer, ReviewDecision, build_dataset, record_state
 from lightlingo.languages import LanguageRegistry, load_registry
 from lightlingo.providers.base import (
     ASRProvider,
@@ -25,6 +26,9 @@ from lightlingo.providers.base import (
 )
 from lightlingo.quota import CircuitBreaker, CircuitOpen, QuotaExceeded, QuotaGuard
 from lightlingo.schemas import HealthResponse, TranslateRequest, TranslateResponse, TranslateStatus
+
+
+log = logging.getLogger("lightlingo")
 
 
 def _ms(started: float) -> int:
@@ -65,6 +69,16 @@ class RateLimiter:
             return True
 
 
+def client_key(request: Request, proxy_hops: int) -> str:
+    """Rate-limit key. With proxy_hops=0 it is the socket peer. With N>0 it is the Nth entry from the RIGHT of
+    X-Forwarded-For, which is what our own trusted proxies appended; entries further left are client-supplied and ignored."""
+    if proxy_hops > 0:
+        parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        if len(parts) >= proxy_hops:
+            return parts[-proxy_hops]
+    return request.client.host if request.client else "unknown"
+
+
 def create_app(
     registry: LanguageRegistry | None = None,
     provider: TranslationProvider | None = None,
@@ -85,11 +99,12 @@ def create_app(
     app.state.quota = quota or QuotaGuard(path=os.environ.get("LIGHTLINGO_QUOTA_FILE") or None)
     app.state.breaker = CircuitBreaker()
     app.state.max_audio_bytes = int(os.environ.get("LIGHTLINGO_MAX_AUDIO_BYTES") or DEFAULT_MAX_AUDIO_BYTES)
+    proxy_hops = int(os.environ.get("LIGHTLINGO_PROXY_HOPS") or 0)
     limiter = RateLimiter(int(os.environ.get("LIGHTLINGO_RATE_PER_MINUTE") or DEFAULT_RATE_PER_MINUTE))
 
     @app.middleware("http")
     async def _rate_limit(request: Request, call_next):
-        if request.url.path.startswith("/v1/") and not limiter.allow(request.client.host if request.client else "unknown"):
+        if request.url.path.startswith("/v1/") and not limiter.allow(client_key(request, proxy_hops)):
             return _error(429, "rate_limited", "Too many requests. Wait a minute and try again.")
         return await call_next(request)
 
@@ -107,8 +122,17 @@ def create_app(
     # Feedback goes to Postgres when DATABASE_URL is set, else to LIGHTLINGO_FEEDBACK_FILE; with neither, the endpoint refuses rather than drop it.
     database_url = os.environ.get("DATABASE_URL")
     feedback_path = feedback_path or os.environ.get("LIGHTLINGO_FEEDBACK_FILE")
+    review_store: PostgresReviewStore | None = None
     if database_url:
-        app.state.feedback = PostgresFeedbackStore(database_url)
+        # A database that is down or misconfigured must not take the whole app offline: feedback and review
+        # report "disabled" and everything else keeps serving.
+        try:
+            app.state.feedback = PostgresFeedbackStore(database_url)
+            review_store = PostgresReviewStore(database_url)
+        except Exception as e:
+            log.error("Database unavailable at startup; feedback and review disabled (%s)", type(e).__name__)
+            app.state.feedback = None
+            review_store = None
     else:
         app.state.feedback = FeedbackStore(feedback_path) if feedback_path else None
 
@@ -211,10 +235,6 @@ def create_app(
         return store.add(item).model_dump()
 
     # Reviewer endpoints (REMEMBER.md part 13, A4). Need DATABASE_URL and a reviewer token (scripts/reviewers.py); otherwise they refuse.
-    review_store: PostgresReviewStore | None = None
-    if database_url:
-        review_store = PostgresReviewStore(database_url)
-
     def _reviewer(request: Request, senior_only: bool = False) -> Reviewer | JSONResponse:
         if review_store is None or app.state.feedback is None:
             return _error(503, "review_disabled", "Review storage is not configured.")
@@ -272,12 +292,22 @@ def create_app(
         who = _reviewer(request, senior_only=True)
         if isinstance(who, JSONResponse):
             return who
-        out_dir = Path(os.environ.get("LIGHTLINGO_DATASET_DIR") or "data/datasets")
+        ids, content = build_dataset(app.state.feedback.all(), review_store.all())
         try:
-            result = export_dataset(app.state.feedback.all(), review_store.all(), out_dir, version)
+            review_store.save_dataset(version, ids, content)
         except FileExistsError as e:
             return _error(409, "version_exists", str(e))
-        return {"version": result.version, "record_ids": list(result.record_ids)}
+        return {"version": version, "record_ids": ids}
+
+    @app.get("/v1/review/datasets/{version}")
+    def review_dataset(request: Request, version: int):
+        who = _reviewer(request, senior_only=True)
+        if isinstance(who, JSONResponse):
+            return who
+        content = review_store.get_dataset(version)
+        if content is None:
+            return _error(404, "not_found", "No such dataset version.")
+        return PlainTextResponse(content, media_type="application/x-ndjson")
 
     @app.post("/v1/asr")
     async def asr_only(

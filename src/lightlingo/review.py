@@ -85,6 +85,14 @@ class PostgresReviewStore:
                 )"""
             )
             conn.execute(
+                """CREATE TABLE IF NOT EXISTS dataset_versions (
+                    version INTEGER PRIMARY KEY,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    record_ids JSONB NOT NULL,
+                    content TEXT NOT NULL
+                )"""
+            )
+            conn.execute(
                 """CREATE TABLE IF NOT EXISTS reviewers (
                     reviewer_id TEXT PRIMARY KEY,
                     token_hash TEXT NOT NULL UNIQUE,
@@ -111,6 +119,27 @@ class PostgresReviewStore:
                 "SELECT record_id, reviewer_id, verdict, senior, notes FROM review_decisions ORDER BY id"
             ).fetchall()
         return [ReviewDecision(record_id=r[0], reviewer_id=r[1], verdict=r[2], senior=r[3], notes=r[4]) for r in rows]
+
+    def save_dataset(self, version: int, record_ids: list[str], content: str) -> None:
+        """Store one immutable dataset version. Raises FileExistsError if the version already exists."""
+        import psycopg
+        from psycopg.types.json import Jsonb
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            row = conn.execute(
+                "INSERT INTO dataset_versions (version, record_ids, content) VALUES (%s, %s, %s) "
+                "ON CONFLICT (version) DO NOTHING RETURNING version",
+                (version, Jsonb(record_ids), content),
+            ).fetchone()
+        if row is None:
+            raise FileExistsError(f"dataset version {version} already exists; versions are immutable")
+
+    def get_dataset(self, version: int) -> str | None:
+        import psycopg
+
+        with psycopg.connect(self._dsn, autocommit=True) as conn:
+            row = conn.execute("SELECT content FROM dataset_versions WHERE version = %s", (version,)).fetchone()
+        return row[0] if row else None
 
     def add_reviewer(self, reviewer_id: str, token: str, senior: bool) -> None:
         import psycopg
@@ -147,6 +176,22 @@ class DatasetVersion:
     record_ids: tuple[str, ...]
 
 
+def build_dataset(
+    records: Iterable[FeedbackRecord], decisions: Iterable[ReviewDecision]
+) -> tuple[list[str], str]:
+    """Return (record_ids, JSON Lines text) for approved records whose users consented to training."""
+    by_record: dict[str, list[ReviewDecision]] = {}
+    for d in decisions:
+        by_record.setdefault(d.record_id, []).append(d)
+    approved = [
+        r
+        for r in records
+        if r.consent.use_for_training and record_state(by_record.get(r.id, [])) == "approved"
+    ]
+    content = "".join(json.dumps(r.model_dump(), ensure_ascii=False) + "\n" for r in approved)
+    return [r.id for r in approved], content
+
+
 def export_dataset(
     records: Iterable[FeedbackRecord],
     decisions: Iterable[ReviewDecision],
@@ -154,21 +199,11 @@ def export_dataset(
     version: int,
 ) -> DatasetVersion:
     """Write approved records to dataset_v{version}.jsonl. Refuses to overwrite an existing version."""
-    by_record: dict[str, list[ReviewDecision]] = {}
-    for d in decisions:
-        by_record.setdefault(d.record_id, []).append(d)
-
-    approved = [
-        r
-        for r in records
-        if r.consent.use_for_training and record_state(by_record.get(r.id, [])) == "approved"
-    ]
-
+    ids, content = build_dataset(records, decisions)
     out = Path(out_dir) / f"dataset_v{version}.jsonl"
     if out.exists():
         raise FileExistsError(f"{out} already exists; dataset versions are immutable")
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("x", encoding="utf-8") as f:
-        for r in approved:
-            f.write(json.dumps(r.model_dump(), ensure_ascii=False) + "\n")
-    return DatasetVersion(version=version, record_ids=tuple(r.id for r in approved))
+        f.write(content)
+    return DatasetVersion(version=version, record_ids=tuple(ids))

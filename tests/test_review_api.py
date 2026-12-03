@@ -20,6 +20,7 @@ class MemoryReview:
 
     def __init__(self):
         self.items = []
+        self.datasets = {}
         self.reviewers = {}  # token_hash -> (reviewer_id, senior, revoked)
 
     def add(self, decision):
@@ -27,6 +28,14 @@ class MemoryReview:
 
     def all(self):
         return list(self.items)
+
+    def save_dataset(self, version, record_ids, content):
+        if version in self.datasets:
+            raise FileExistsError("exists")
+        self.datasets[version] = content
+
+    def get_dataset(self, version):
+        return self.datasets.get(version)
 
     def add_reviewer(self, reviewer_id, token, senior):
         self.reviewers[hash_token(token)] = [reviewer_id, senior, False]
@@ -126,7 +135,7 @@ def test_junior_cannot_export(monkeypatch, tmp_path):
     r = c.post("/v1/review/export", data={"version": "1"}, headers=JUNIOR_A)
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "senior_required"
-    assert not (tmp_path / "dataset_v1.jsonl").exists()
+    assert c.get("/v1/review/datasets/1", headers=JUNIOR_A).status_code == 403
 
 
 def test_export_contains_only_approved_with_training_consent(monkeypatch, tmp_path):
@@ -138,8 +147,15 @@ def test_export_contains_only_approved_with_training_consent(monkeypatch, tmp_pa
     res = c.post("/v1/review/export", data={"version": "1"}, headers=SENIOR)
     assert res.status_code == 200
     assert res.json()["record_ids"] == ["ok"]
-    lines = (tmp_path / "dataset_v1.jsonl").read_text(encoding="utf-8").splitlines()
-    assert [json.loads(line)["id"] for line in lines] == ["ok"]
+    got = c.get("/v1/review/datasets/1", headers=SENIOR)
+    assert got.status_code == 200
+    assert [json.loads(line)["id"] for line in got.text.splitlines()] == ["ok"]
+    assert not list(tmp_path.glob("*.jsonl"))  # nothing written to local disk
+
+
+def test_unknown_dataset_version_is_404(monkeypatch, tmp_path):
+    c, _ = make_client(monkeypatch, tmp_path, [])
+    assert c.get("/v1/review/datasets/9", headers=SENIOR).status_code == 404
 
 
 def test_export_same_version_twice_is_refused(monkeypatch, tmp_path):
