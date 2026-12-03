@@ -12,9 +12,9 @@ services:
         value: "3.12.3"
       - key: DATABASE_URL
         sync: false
-      # Proxy hops in front of the app, used to read the real client IP from X-Forwarded-For.
-      # UNVERIFIED for Render: check after deploy that different clients get different rate-limit keys.
+      # 0 = rate-limit by the connection address (Render's proxy), so all testers share one allowance. Fail-safe.
+      # Value 1 was tried on the live site and did not limit anything (Cloudflare sits in front of Render).
       - key: LIGHTLINGO_PROXY_HOPS
-        value: "1"
+        value: "0"
       - key: LIGHTLINGO_RATE_PER_MINUTE
         value: "60"
