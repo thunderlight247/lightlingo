@@ -98,3 +98,9 @@ class FeedbackStore:
             with self._path.open("a", encoding="utf-8") as f:
                 f.write(record.model_dump_json() + "\n")
         return record
+
+    def all(self) -> list[FeedbackRecord]:
+        if not self._path.exists():
+            return []
+        with self._lock, self._path.open(encoding="utf-8") as f:
+            return [FeedbackRecord.model_validate_json(line) for line in f if line.strip()]

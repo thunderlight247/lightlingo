@@ -216,7 +216,7 @@ def create_app(
         review_store = PostgresReviewStore(database_url)
 
     def _reviewer(request: Request, senior_only: bool = False) -> Reviewer | JSONResponse:
-        if review_store is None:
+        if review_store is None or app.state.feedback is None:
             return _error(503, "review_disabled", "Review storage is not configured.")
         token = request.headers.get("x-reviewer-token") or ""
         reviewer = review_store.reviewer_for_token(token) if token else None
